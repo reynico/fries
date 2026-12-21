@@ -33,7 +33,7 @@ button:disabled{opacity:.5;cursor:default}
 main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 article{min-width:0;container-type:inline-size;border:1px solid var(--line);background:#192123;border-radius:12px;padding:17px;display:flex;flex-direction:column;gap:15px}
 figure{margin:0;position:relative;display:grid;place-items:center;aspect-ratio:4/3;background:radial-gradient(#314043 1px,transparent 1px) 0 0/15px 15px #0d1213;border-radius:5px;overflow:hidden}
-img{width:100%;height:100%;position:absolute;object-fit:contain;background:black}
+figure img{width:100%;height:100%;position:absolute;object-fit:contain;background:black}
 [hidden],img:not([src]){display:none!important}
 audio{width:100%;height:40px}
 output,#origin{overflow-wrap:anywhere}
@@ -47,6 +47,19 @@ output:empty,#origin:empty{display:none}
 #scanInfo{display:grid;gap:6px}
 #progress{width:100%;height:8px;accent-color:var(--mint)}
 #record.active,#scan.active{background:#ffa886;color:#2e1510}
+#history{grid-column:1/-1;margin-top:6px}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:12px;margin-top:12px}
+#gallery button{padding:0 0 9px;overflow:hidden;background:#192123;border-color:var(--line)}
+#gallery button:hover,#gallery button:focus-visible{border-color:var(--mint)}
+#gallery img{display:block;width:100%;aspect-ratio:4/3;margin-bottom:7px}
+#gallery time{display:block;font-size:12px;color:var(--dim);font-weight:400}
+#clearHistory{padding:6px 0;background:none;color:var(--dim);font-size:13px;border:0}
+#clearHistory:disabled{display:none}
+#clearHistory:hover{color:var(--mint)}
+dialog{width:min(680px,96vw);border:1px solid var(--line);border-radius:12px;background:#192123;color:inherit;padding:14px}
+dialog::backdrop{background:#000b}
+dialog img{display:block;width:100%;max-height:65vh;object-fit:contain;margin:12px 0}
+dialog .row{justify-content:flex-end}
 @container(max-width:370px){#scan,#export{flex:1 1 100%}#open,#record{flex:1;white-space:nowrap}}
 @media(max-width:800px){main{grid-template-columns:1fr}body{padding:18px 12px}article{padding:13px}header{margin-bottom:14px;padding-bottom:14px}button,main a{font-size:14px}}
 </style>
@@ -82,6 +95,16 @@ output:empty,#origin:empty{display:none}
 </div>
 <p id="origin"></p>
 </article>
+<div id="history" hidden>
+<section><h2>Received images</h2><button id="clearHistory">Clear history</button></section>
+<p id="storageWarning" hidden></p>
+<div id="gallery"></div>
+</div>
+<dialog id="viewer" aria-labelledby="viewerTitle">
+<section><h2 id="viewerTitle"></h2><small id="viewerTime"></small></section>
+<img id="viewed" alt="Received image">
+<div class="row"><a id="downloadImage" download>Save PNG</a><button id="closeViewer" autofocus>Close</button></div>
+</dialog>
 </main>
 <footer>
 <span>Five-second Radio Image Exchange System</span>
@@ -90,7 +113,7 @@ output:empty,#origin:empty{display:none}
 <script>
 const el=id=>document.getElementById(id)
 let photo, audio, rate, stopRecording, loopback=false
-const controls=document.querySelectorAll("input,button")
+const controls=document.querySelectorAll("input,article button,#clearHistory")
 function busy(on){
  controls.forEach(c=>c.disabled=on)
 }
@@ -181,6 +204,87 @@ function displayImage(out){
  el("saveImage").hidden=false
  showStatus("rx","Image received from "+out.info)
 }
+const gallery=el("gallery"), viewer=el("viewer")
+el("closeViewer").onclick=()=>viewer.close()
+viewer.onclose=()=>el("viewed").removeAttribute("src")
+
+function addImage({call,stamp,blob}){
+ const item=document.createElement("button")
+ const img=new Image()
+ img.alt=""
+ img.loading="lazy"
+ img.src=URL.createObjectURL(blob)
+ const time=document.createElement("time")
+ time.dateTime=stamp
+ time.textContent=stamp.slice(0,19).replace("T"," ")+" UTC"
+ item.append(img,call,time)
+ item.onclick=()=>{
+  el("viewerTitle").textContent="Image received from "+call
+  el("viewerTime").textContent=time.textContent
+  el("viewed").src=el("downloadImage").href=img.src
+  el("downloadImage").download=call.replaceAll("/","-")+"-"+stamp.slice(0,19).replaceAll(":","-")+".png"
+  viewer.showModal()
+ }
+ gallery.prepend(item)
+ el("history").hidden=false
+}
+
+function storageWarning(message){
+ el("storageWarning").textContent=message
+ el("storageWarning").hidden=false
+}
+
+// One record per reception, even when a station sends the same picture twice.
+const library=new Promise((resolve,reject)=>{
+ const open=indexedDB.open("fries",1)
+ open.onupgradeneeded=()=>open.result.createObjectStore("images",{autoIncrement:true})
+ open.onerror=reject
+ open.onsuccess=()=>{
+  const db=open.result
+  const load=db.transaction("images").objectStore("images").getAll()
+  load.onerror=reject
+  load.onsuccess=()=>{
+   for(const image of load.result)addImage(image)
+   resolve(db)
+  }
+ }
+}).catch(()=>null)
+
+async function remember(out){
+ const image={call:out.info,stamp:new Date().toISOString(),blob:out.blob}
+ const db=await library
+ addImage(image)
+ const failed=()=>storageWarning("Some images are only available in this tab. Save them before closing it.")
+ if(!db)return failed()
+ try{
+  const tx=db.transaction("images","readwrite")
+  tx.onabort=failed
+  tx.objectStore("images").add(image)
+ }catch{failed()}
+}
+
+el("clearHistory").onclick=async()=>{
+ if(!confirm("Remove all received images from this browser?"))return
+ const db=await library
+ const items=Array.from(gallery.children)
+ function clear(){
+  for(const item of items){
+   release(item.firstElementChild)
+   item.remove()
+  }
+  el("history").hidden=!gallery.childElementCount
+  el("storageWarning").hidden=true
+ }
+ if(!db)return clear()
+ const failed=()=>storageWarning("Could not clear the image history.")
+ try{
+  const tx=db.transaction("images","readwrite")
+  tx.onabort=failed
+  tx.oncomplete=clear
+  tx.objectStore("images").clear()
+ }catch{failed()}
+}
+
 async function receive(generated=false){
  busy(true)
  clearRx()
@@ -312,6 +416,7 @@ function scanner(hz,signal,onError){
    if(signal.aborted)return
    valid=true
    displayImage(out)
+   remember(out)
    received++
   }catch(e){
    if(signal.aborted||e.status!==400)throw e
