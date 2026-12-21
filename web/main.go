@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"fmt"
 	"image/png"
@@ -14,6 +15,12 @@ import (
 
 	"github.com/reynico/fries/burst"
 )
+
+//go:embed index.html
+var page []byte
+
+//go:embed capture.js
+var capture []byte
 
 type result struct {
 	data       []byte
@@ -103,6 +110,14 @@ func bars(w http.ResponseWriter, r *http.Request) {
 
 func handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(page)
+	})
+	mux.HandleFunc("GET /capture.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript")
+		w.Write(capture)
+	})
 	mux.HandleFunc("GET /bars.png", bars)
 	busy := make(chan struct{}, 1)
 	for route, action := range map[string]func(context.Context, *http.Request, []byte) (result, error){

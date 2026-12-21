@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>FRIES · Five-second Radio Image Exchange System</title>
+<style>
+:root{color-scheme:dark;--mint:#8be3bd;--ink:#101517;--line:#354143;--dim:#b0bebf}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:30px 22px 50px;background:var(--ink);color:#f4f6f2;max-width:1180px;font:15px/1.5 system-ui,sans-serif}
+header,footer,section,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,footer,section{justify-content:space-between}
+header{margin-bottom:22px;padding-bottom:21px;border-bottom:1px solid var(--line)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,4vw,32px);letter-spacing:.02em;line-height:1.2}
+header p{margin-top:4px}
+footer{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);gap:6px 16px;color:var(--dim);font-size:13px}
+footer a{color:var(--mint);text-underline-offset:3px}
+h2{font-size:18px}
+small,output,b{font:13px/1.55 ui-monospace,monospace;color:var(--mint)}
+b{display:inline-block;padding:3px 8px;background:#243e35;border-radius:4px;margin-right:8px}
+p,label{color:var(--dim);font-size:14px}
+label{display:flex;align-items:center;gap:10px}
+#call{width:15ch;text-transform:uppercase}
+article>section{min-height:44px}
+#drop.dragging{outline:3px solid var(--mint);outline-offset:3px}
+button,input,main a{font:inherit;border-radius:7px;color:#f4f6f2;padding:11px 13px}
+input{border:1px solid #425054;background:#192123;min-height:45px}
+button,main a{background:#2b383b;border:1px solid transparent;cursor:pointer;text-align:center;text-decoration:none;font-weight:600}
+button:hover,main a:hover{border-color:var(--mint)}
+button:disabled{opacity:.5;cursor:default}
+.primary{color:#102a21;background:var(--mint);flex:1}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+article{min-width:0;container-type:inline-size;border:1px solid var(--line);background:#192123;border-radius:12px;padding:17px;display:flex;flex-direction:column;gap:15px}
+figure{margin:0;position:relative;display:grid;place-items:center;aspect-ratio:4/3;background:radial-gradient(#314043 1px,transparent 1px) 0 0/15px 15px #0d1213;border-radius:5px;overflow:hidden}
+img{width:100%;height:100%;position:absolute;object-fit:contain;background:black}
+[hidden],img:not([src]){display:none!important}
+audio{width:100%;height:40px}
+output,#origin{overflow-wrap:anywhere}
+output:empty,#origin:empty{display:none}
+.error{color:#ffb497}
+#levels{display:grid;gap:7px}
+#levels section{gap:4px}
+#meter{height:13px;position:relative;overflow:hidden;border-radius:4px;background:linear-gradient(to right,#7793ab 60%,var(--mint) 60% 90%,#ffc66b 90% 98%,#ff785f 98%)}
+#meter::before{content:"";position:absolute;inset:0 0 0 var(--level,0%);background:#101517d9}
+#meter::after{content:"";position:absolute;inset:0 auto 0 clamp(0px,var(--peak,0%),100% - 2px);width:2px;background:white}
+#scanInfo{display:grid;gap:6px}
+#progress{width:100%;height:8px;accent-color:var(--mint)}
+#record.active,#scan.active{background:#ffa886;color:#2e1510}
+@container(max-width:370px){#scan,#export{flex:1 1 100%}#open,#record{flex:1;white-space:nowrap}}
+@media(max-width:800px){main{grid-template-columns:1fr}body{padding:18px 12px}article{padding:13px}header{margin-bottom:14px;padding-bottom:14px}button,main a{font-size:14px}}
+</style>
+<header>
+<div>
+<h1>FRIES</h1>
+<p>Color images over radio in five seconds or less.</p>
+</div>
+<label>Callsign<input id="call" maxlength="12" value="N0CALL" placeholder="N0CALL" pattern="[A-Za-z0-9\/]+" autocapitalize="characters" spellcheck="false"></label>
+</header>
+<main>
+<article>
+<section><h2><b>TX</b>Source image</h2>
+<button id="upload">Open photo</button><input type="file" id="photo" accept="image/jpeg,image/png" hidden>
+</section>
+<figure id="drop"><img id="original" alt="Color bars" draggable="false"></figure>
+<div class="row"><button class="primary" id="run">Encode and test WAV</button><a hidden id="save" download="fries.wav">Save WAV</a></div>
+<output id="tx"></output>
+<audio controls id="player" hidden></audio>
+</article>
+<article>
+<section><h2><b>RX</b>Decoded image</h2><a hidden id="saveImage" download="received.png">Save PNG</a></section>
+<figure><img id="received" alt="Image decoded from the audio"></figure>
+<output id="rx"></output>
+<div class="row"><button class="primary" id="scan">Continual mode</button><button id="open">Open WAV</button><input type="file" id="wav" accept=".wav,audio/wav" hidden><button id="record">Record input</button><button id="export" hidden>Save input WAV</button></div>
+<div id="scanInfo" hidden>
+ <section><small id="scanState" role="status"></small><small id="counts"></small></section>
+ <progress id="progress" aria-label="Frame received" value="0" max="100" hidden></progress>
+</div>
+<div id="levels" hidden>
+ <section><small id="current"></small><small id="peak"></small></section>
+ <div id="meter" role="meter" aria-label="Microphone peak level in dBFS" aria-valuemin="-60" aria-valuemax="0" aria-valuenow="-60"></div>
+</div>
+<p id="origin"></p>
+</article>
+</main>
+<footer>
+<span>Five-second Radio Image Exchange System</span>
+<a href="https://github.com/reynico/fries" target="_blank" rel="noopener noreferrer">github.com/reynico/fries</a>
+</footer>
+<script>
+const el=id=>document.getElementById(id)
+let photo, audio, rate, stopRecording, loopback=false
+const controls=document.querySelectorAll("input,button")
+function busy(on){
+ controls.forEach(c=>c.disabled=on)
+}
+function showStatus(id,text,error=false){
+ el(id).textContent=text
+ el(id).classList.toggle("error",error)
+}
+function release(node){
+ if(node.src.startsWith("blob:"))URL.revokeObjectURL(node.src)
+ node.removeAttribute("src")
+}
+function clearRx(){
+ release(el("received"))
+ el("saveImage").hidden=true
+ loopback=false
+ el("origin").textContent=""
+ showStatus("rx","")
+}
+function reset(){
+ el("player").pause()
+ release(el("player"))
+ el("save").hidden=el("player").hidden=true
+ showStatus("tx","")
+ if(loopback){audio=null;clearRx()}
+ busy(false)
+}
+const call=el("call")
+const preview=el("original")
+const drop=el("drop")
+function callsign(){
+ return call.value.toUpperCase()||call.defaultValue
+}
+function updateBars(){
+ if(photo||!call.validity.valid)return
+ preview.src="/bars.png?"+new URLSearchParams({call:callsign()})
+}
+call.oninput=()=>{reset();updateBars()}
+updateBars()
+
+async function openPhoto(file){
+ if(!file||el("upload").disabled)return
+ if(file.type!=="image/jpeg"&&file.type!=="image/png"){
+  showStatus("tx","Choose a JPEG or PNG.",true)
+  return
+ }
+ busy(true)
+ const url=URL.createObjectURL(file)
+ try{
+  const image=new Image()
+  image.src=url
+  await image.decode()
+  reset()
+  release(preview)
+  photo=file
+  preview.src=url
+  preview.alt=file.name
+ }catch{
+  URL.revokeObjectURL(url)
+  showStatus("tx","Could not open image.",true)
+ }finally{busy(false)}
+}
+el("upload").onclick=()=>el("photo").click()
+el("photo").onchange=()=>{
+ openPhoto(el("photo").files[0])
+ el("photo").value=""
+}
+drop.ondragover=e=>{
+ e.preventDefault()
+ if(el("upload").disabled)return
+ e.dataTransfer.dropEffect="copy"
+ drop.classList.add("dragging")
+}
+drop.ondragleave=()=>drop.classList.remove("dragging")
+drop.ondrop=e=>{
+ e.preventDefault()
+ drop.classList.remove("dragging")
+ openPhoto(e.dataTransfer.files[0])
+}
+async function post(path,body,signal){
+ const res=await fetch(path,{method:"POST",body,signal})
+ if(!res.ok)throw Object.assign(Error((await res.text()).trim()),{status:res.status})
+ return {blob:await res.blob(),info:res.headers.get("X-Result")}
+}
+function displayImage(out){
+ release(el("received"))
+ el("received").src=URL.createObjectURL(out.blob)
+ el("saveImage").href=el("received").src
+ el("saveImage").hidden=false
+ showStatus("rx","Image received from "+out.info)
+}
+async function receive(generated=false){
+ busy(true)
+ clearRx()
+ loopback=generated
+ el("origin").textContent=audio.name||""
+ showStatus("rx","Decoding…")
+ try{
+  const out=await post(rate?"/decode?rate="+rate:"/decode",audio)
+  displayImage(out)
+ }catch(e){
+  showStatus("rx",e.message,true)
+ }finally{busy(false)}
+}
+el("run").onclick=async()=>{
+ if(!call.reportValidity())return
+ el("export").hidden=true
+ el("levels").hidden=true
+ reset()
+ clearRx()
+ audio=null;busy(true)
+ showStatus("tx","Encoding…")
+ try{
+  const params=new URLSearchParams({call:callsign()})
+  const picture=photo||await (await fetch(preview.src)).blob()
+  const out=await post("/encode?"+params,picture)
+  audio=out.blob;rate=0
+  el("save").href=el("player").src=URL.createObjectURL(audio)
+  el("save").hidden=el("player").hidden=false
+  showStatus("tx","")
+  await receive(true)
+ }catch(e){showStatus("tx",e.message,true);busy(false)}
+}
+el("open").onclick=()=>el("wav").click()
+el("wav").onchange=()=>{
+ if(!el("wav").files.length)return
+ el("levels").hidden=true
+ el("export").hidden=true
+ audio=el("wav").files[0];rate=0
+ el("wav").value=""
+ receive()
+}
+// Meter the exact mono samples saved for decoding. A short window catches
+// brief peaks even if the browser renders fewer frames than the audio input.
+function inputMeter(){
+ const bar=el("meter")
+ let recent=0,peak=0
+ function draw(done=false){
+  const db=v=>20*Math.log10(Math.min(1,v))
+  const label=v=>v?db(v).toFixed(1)+" dBFS":"−∞ dBFS"
+  const position=v=>(100*(1+Math.max(-60,db(v))/60))+"%"
+  const value=done?peak:recent
+  recent=0
+  bar.style.setProperty("--level",position(value))
+  bar.style.setProperty("--peak",position(peak))
+  bar.setAttribute("aria-valuenow",Math.max(-60,db(value)).toFixed(1))
+  el("current").textContent=done?"Recording complete":"Input "+label(value)
+  el("peak").textContent="Peak "+label(peak)
+  el("peak").classList.toggle("error",peak>=0.99)
+ }
+ el("levels").hidden=false
+ draw()
+ const timer=setInterval(draw,100)
+ return {
+  feed(samples){
+   for(const sample of samples)recent=Math.max(recent,Math.abs(sample))
+   peak=Math.max(peak,recent)
+  },
+  finish(){clearInterval(timer);draw(true)}
+ }
+}
+el("export").onclick=async()=>{
+ busy(true)
+ try{
+  const out=await post("/capture?rate="+rate,audio)
+  const link=document.createElement("a")
+  link.href=URL.createObjectURL(out.blob)
+  link.download="receiver-input.wav"
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ }catch(e){showStatus("rx",e.message,true)}
+ finally{busy(false)}
+}
+// The scanner holds eight seconds at the input rate. Each probe overlaps
+// the previous one by 200 ms so it can always contain the 160 ms marker.
+function scanner(hz,signal,onError){
+ const ring=new Float32Array(8*hz)
+ const hop=Math.round(hz/5), duration=5*hz
+ const progress=el("progress")
+ let total=0,cursor=0,start=null,pending=false,received=0,missed=0
+ function status(message){
+  el("scanState").textContent=message
+  el("counts").textContent=received+" received · "+missed+" missed"
+ }
+ function windowAt(from,to){
+  const chunk=new Float32Array(to-from)
+  const index=from%ring.length
+  const first=Math.min(chunk.length,ring.length-index)
+  chunk.set(ring.subarray(index,index+first))
+  chunk.set(ring.subarray(0,chunk.length-first),first)
+  return chunk
+ }
+ function listen(){
+  start=null
+  progress.hidden=true
+  status("Listening…")
+ }
+ async function probe(){
+  const from=cursor
+  const result=await post("/scan?rate="+hz,windowAt(from,from+2*hop),signal)
+  const offset=await result.blob.text()
+  if(signal.aborted)return
+  cursor+=hop
+  if(offset==="")return
+  // Skip this marker in the overlap, but look for a new one even if
+  // the previous transmission was cut short.
+  cursor+=hop
+  if(start!==null)missed++
+  start=from+Number(offset)
+  progress.value=0
+  progress.hidden=false
+  status("Receiving…")
+ }
+ async function decodeFrame(){
+  status("Checking frame…")
+  const frame=new Blob([windowAt(Math.max(0,start),start+duration)])
+  let valid=false
+  try{
+   const out=await post("/decode?rate="+hz,frame,signal)
+   if(signal.aborted)return
+   valid=true
+   displayImage(out)
+   received++
+  }catch(e){
+   if(signal.aborted||e.status!==400)throw e
+   missed++
+   if(!received)showStatus("rx",e.message,true)
+  }
+  if(valid||!received){
+   audio=frame
+   rate=hz
+  }
+  listen()
+ }
+ async function advance(){
+  pending=true
+  try{
+   if(start!==null && total>=start+duration)await decodeFrame()
+   else await probe()
+  }catch(e){
+   if(signal.aborted)return
+   if(e.status===429){
+    status("Receiver busy · Retrying…")
+    await new Promise(resolve=>setTimeout(resolve,200))
+    if(!signal.aborted)status(start===null?"Listening…":"Receiving…")
+   }else onError(e.message)
+  }finally{pending=false}
+ }
+ listen()
+ return samples=>{
+  const index=total%ring.length
+  const first=Math.min(samples.length,ring.length-index)
+  ring.set(samples.subarray(0,first),index)
+  ring.set(samples.subarray(first),0)
+  total+=samples.length
+  if(pending)return
+  const oldest=Math.max(0,total-ring.length)
+  cursor=Math.max(cursor,oldest)
+  if(start!==null && Math.max(0,start)<oldest){
+   missed++
+   listen()
+  }
+  if(start!==null){
+   const percent=Math.min(100,Math.floor(100*(total-start)/duration))
+   if(progress.value!==percent)progress.value=percent
+  }
+  if(total>=cursor+2*hop || (start!==null && total>=start+duration))advance()
+ }
+}
+el("record").onclick=()=>openInput(false)
+el("scan").onclick=()=>openInput(true)
+async function openInput(scanning){
+ if(stopRecording){stopRecording();return}
+ busy(true);el("player").pause()
+ el("levels").hidden=true
+ const button=el(scanning?"scan":"record")
+ const label=button.textContent
+ const controller=new AbortController()
+ let ctx,stream,timer,node,loading,meter,feed
+ const cleanup=()=>{
+  controller.abort()
+  clearTimeout(timer)
+  meter?.finish()
+  if(node){
+   if(node.port)node.port.onmessage=null
+   else node.onaudioprocess=null
+   node.disconnect()
+  }
+  stream?.getTracks().forEach(t=>{t.onended=null;t.stop()})
+  ctx?.close()
+  clearTimeout(loading)
+  button.textContent=label
+  button.classList.remove("active")
+  el("scanInfo").hidden=true
+ }
+ try{
+  ctx=new AudioContext()
+  await ctx.resume()
+  showStatus("rx","Opening microphone…")
+  const parts=[]
+  function capture(samples){
+   meter?.feed(samples)
+   if(scanning)feed?.(samples)
+   else parts.push(samples)
+  }
+  try{
+   await Promise.race([
+    ctx.audioWorklet.addModule("/capture.js"),
+    new Promise((_,fail)=>{loading=setTimeout(()=>fail(Error("Audio capture unavailable")),1500)})
+   ])
+   node=new AudioWorkletNode(ctx,"capture")
+   node.port.onmessage=e=>capture(e.data)
+  }catch{
+   // Older browsers and systems without a working audio worklet.
+   node=ctx.createScriptProcessor(2048,1,1)
+   node.onaudioprocess=e=>capture(e.inputBuffer.getChannelData(0).slice())
+  }
+  clearTimeout(loading)
+  stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+  ctx.createMediaStreamSource(stream).connect(node).connect(ctx.destination)
+  clearRx()
+  audio=null
+  el("export").hidden=true
+  meter=inputMeter()
+  button.disabled=false
+  button.textContent=scanning?"Stop listening":"Stop and decode"
+  button.classList.add("active")
+  stopRecording=()=>{
+   stopRecording=null
+   cleanup()
+   if(scanning){
+    el("export").hidden=!audio
+    if(!audio)showStatus("rx","Listening stopped")
+    el("origin").textContent=el("counts").textContent
+    busy(false)
+    return
+   }
+   rate=ctx.sampleRate
+   audio=new Blob(parts)
+   el("export").hidden=false
+   receive()
+  }
+  function fail(message){
+   stopRecording?.()
+   showStatus("rx",message,true)
+  }
+  stream.getAudioTracks()[0].onended=()=>fail("Microphone disconnected.")
+  window.addEventListener("pagehide",stopRecording,{signal:controller.signal})
+  if(scanning){
+   el("scanInfo").hidden=false
+   feed=scanner(ctx.sampleRate,controller.signal,fail)
+  }else{
+   showStatus("rx","Recording…")
+   timer=setTimeout(stopRecording,29000)
+  }
+ }catch(e){cleanup();stopRecording=null;busy(false);showStatus("rx","Microphone unavailable",true)}
+}
+</script>
+</html>
