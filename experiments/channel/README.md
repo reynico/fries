@@ -1,0 +1,34 @@
+# Channel simulator
+
+Run from the repository root. Each trial sends a full payload through a simulated audio path. A pass requires an exact match for the callsign, modulation and payload.
+
+```sh
+docker run --rm --network none -v "$PWD:/src:ro" -w /src golang:1.25-alpine \
+  go run ./experiments/channel -seed 301 -trials 20
+```
+
+All 720 frames passed across [12 simulated paths](main.go), three modulation schemes and 20 seeds.
+
+## Noise and drift
+
+The stress case combines a 10 Hz tuning offset, 180 ppm clock error, spectral tilt, echo, falling gain and a 20 ms dropout. The command below adds a −6 Hz sweep over five seconds and sets the broadband PCM signal-to-noise ratio to 13 dB.
+
+```sh
+docker run --rm --network none -v "$PWD:/src:ro" -w /src golang:1.25-alpine \
+  go run ./experiments/channel -case stress -sweep -6 -snr 13 -seed 501 -trials 30
+```
+
+| PCM SNR | QPSK | 16-QAM | 64-QAM |
+|---|---:|---:|---:|
+| 16 dB | 30/30 | 30/30 | 30/30 |
+| 13 dB | 30/30 | 30/30 | 28/30 |
+| 12 dB | 30/30 | 30/30 | 7/30 |
+
+## Try a WAV
+
+Save a FRIES transmission as `clean.wav`. The simulator writes `recorded.wav` even if decoding fails. Open it in the app with **Open WAV**.
+
+```sh
+docker run --rm -i --network none -v "$PWD:/src:ro" -w /src golang:1.25-alpine \
+  go run ./experiments/channel -wav -case stress -seed 31 -sweep -6 -snr 13 <clean.wav >recorded.wav
+```

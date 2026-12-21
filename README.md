@@ -1,0 +1,35 @@
+# FRIES
+
+**Five-second Radio Image Exchange System**
+
+Color images over radio in five seconds or less.
+
+```sh
+docker compose up --build
+```
+
+Open [localhost:8084](http://localhost:8084). Once built, the app runs offline.
+
+## Send
+
+Enter your callsign. The color bars update as you type. To send a photo, drop a JPEG or PNG onto the bars or click **Open photo**. Photos carry the callsign in the frame header only.
+
+Click **Encode and test WAV** to preview what the receiver will see. Play the audio or save the WAV.
+
+## Receive
+
+Click **Continual mode** and wait for **Listening** before playback. Each verified image appears under **Received images** with the sender’s callsign and UTC time. Click a thumbnail to view or save it while the receiver keeps listening.
+
+**Stop listening** ends reception. Images stay in this browser until you clear the history or site data.
+
+**Open WAV** accepts up to 30 seconds of 16-bit PCM, mono or stereo, at 8–96 kHz.
+
+## Frame format
+
+The modem sends 64-QAM at 2,000 baud on a 1,500 Hz carrier. The nominal audio passband is 300–2,700 Hz. The current format uses fixed five-second frames with 10,000 symbols, including 8,100 data symbols.
+
+Those symbols carry three [DVB-S2 short frames](https://www.etsi.org/deliver/etsi_en/302300_302399/302307/01.03.01_60/en_302307v010301p.pdf) with BCH and rate-2/3 LDPC coding. Each holds 1,329 bytes. A 32-byte header leaves 3,955 bytes for the AV1 image.
+
+The encoder scales down photos as needed. The receiver preserves the aspect ratio on a 640 × 480 canvas. It also decodes older JPEG XL, QPSK and 16-QAM frames.
+
+[Channel simulator](experiments/channel/README.md)
