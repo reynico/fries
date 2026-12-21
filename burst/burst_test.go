@@ -82,3 +82,19 @@ func TestVoicePath(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordingLimit(t *testing.T) {
+	x := make([]int16, 30*Rate+1)
+	if _, err := ReadWAV(WAV(x[:30*Rate])); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadWAV(WAV(x)); err != recordingTooLong {
+		t.Fatal("WAV limit", err)
+	}
+	if _, err := ReadMicrophone(make([]byte, 4*(30*44100+1)), 44100); err != recordingTooLong {
+		t.Fatal("microphone limit", err)
+	}
+	if _, err := Receive(x); err != recordingTooLong {
+		t.Fatal("PCM limit", err)
+	}
+}
