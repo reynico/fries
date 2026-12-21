@@ -270,7 +270,7 @@ func Receive(pcm []int16) (Frame, error) {
 		return Frame{}, recordingTooLong
 	}
 	x := downconvert(pcm)
-	samples, _, err := acquire(x)
+	samples, start, err := acquire(x)
 	if err != nil {
 		return Frame{}, err
 	}
@@ -293,7 +293,27 @@ func Receive(pcm []int16) (Frame, error) {
 	if best < profileLen/2 {
 		return Frame{}, invalid
 	}
+	// Keep the short equalizer as the inexpensive first attempt.
 	gains := pilotGains(z)
 	track(z, gains[:])
-	return parse(mode, softBits(mode, z, nil))
+	if frame, err := parse(mode, softBits(mode, z, nil)); err == nil {
+		return frame, nil
+	}
+
+	// Both filters use the same corrected samples and known symbols.
+	ref := referenceSymbols(mode)
+	correctSweep(samples, gains[:groups])
+	for _, filter := range []struct{ radius, half, block int }{
+		{8, 16, 800},                    // follow changes in gain
+		{48, 30, groups * groupLen / 2}, // handle delayed reflections
+	} {
+		y := equalizePilots(samples, gains[:groups], ref, filter.radius, filter.half, filter.block)
+		if frame, err := parse(mode, softBits(mode, y, pilotWeights(y))); err == nil {
+			return frame, nil
+		}
+	}
+	if len(x)-start < count*step {
+		return Frame{}, invalid
+	}
+	return decodeFractional(x[start:], ref, mode)
 }

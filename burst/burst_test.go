@@ -2,6 +2,7 @@ package burst
 
 import (
 	"bytes"
+	"math"
 	"math/rand"
 	"testing"
 )
@@ -47,5 +48,37 @@ func TestReject(t *testing.T) {
 	clear(x[15000:45000])
 	if _, err := Receive(x); err == nil {
 		t.Fatal("corrupt payload")
+	}
+}
+
+func TestVoicePath(t *testing.T) {
+	// Echo, decreasing gain and independent microphone noise.
+	for _, tc := range []struct {
+		delay       int
+		echo, noise float64
+	}{{9, .3, 1700}, {29, .65, 1400}} {
+		rng := rand.New(rand.NewSource(42))
+		payload := make([]byte, QAM64.Capacity())
+		rng.Read(payload)
+		pcm, err := Transmit(Frame{Mode: QAM64, Call: "TEST", Payload: payload})
+		if err != nil {
+			t.Fatal(err)
+		}
+		y := make([]int16, len(pcm))
+		for i, s := range pcm {
+			v := float64(s)
+			if i >= tc.delay {
+				v += tc.echo * float64(pcm[i-tc.delay])
+			}
+			v *= 1 - .35*float64(i)/float64(len(pcm))
+			y[i] = int16(math.Round(max(-32768, min(32767, v+tc.noise*rng.NormFloat64()))))
+		}
+		got, err := Receive(y)
+		if err != nil {
+			t.Fatal(tc, err)
+		}
+		if got.Mode != QAM64 || got.Call != "TEST" || !bytes.Equal(got.Payload, payload) {
+			t.Fatal("wrong frame")
+		}
 	}
 }
