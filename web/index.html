@@ -76,7 +76,11 @@ dialog .row{justify-content:flex-end}
 <main>
 <article>
 <section><h2><b>TX</b>Source image</h2>
-<button id="upload">Open photo</button><input type="file" id="photo" accept="image/jpeg,image/png" hidden>
+<div class="row">
+<button id="upload">Open photo</button>
+<button id="bars" title="Restore color bars" hidden>Color bars</button>
+</div>
+<input type="file" id="photo" accept="image/jpeg,image/png" hidden>
 </section>
 <figure id="drop"><img id="original" alt="Color bars" draggable="false"></figure>
 <div class="row"><button class="primary" id="run">Encode and test WAV</button><a hidden id="save" download="fries.wav">Save WAV</a></div>
@@ -150,8 +154,9 @@ function callsign(){
  return call.value.toUpperCase()||call.defaultValue
 }
 function updateBars(){
- if(photo||!call.validity.valid)return
- preview.src="/bars.png?"+new URLSearchParams({call:callsign()})
+ if(photo)return
+ preview.alt="Color bars"
+ preview.src="/bars.png?"+new URLSearchParams({call:call.validity.valid?callsign():call.defaultValue})
 }
 call.oninput=()=>{reset();updateBars()}
 updateBars()
@@ -173,10 +178,18 @@ async function openPhoto(file){
   photo=file
   preview.src=url
   preview.alt=file.name
+  el("bars").hidden=false
  }catch{
   URL.revokeObjectURL(url)
   showStatus("tx","Could not open image.",true)
  }finally{busy(false)}
+}
+el("bars").onclick=()=>{
+ reset()
+ release(preview)
+ photo=null
+ el("bars").hidden=true
+ updateBars()
 }
 el("upload").onclick=()=>el("photo").click()
 el("photo").onchange=()=>{
