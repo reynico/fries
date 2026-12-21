@@ -1,0 +1,129 @@
+package burst
+
+import (
+	"bytes"
+	"math/rand"
+	"strings"
+	"testing"
+)
+
+func TestFrameStart(t *testing.T) {
+	noise := make([]int16, Rate*2)
+	rng := rand.New(rand.NewSource(3))
+	for i := range noise {
+		noise[i] = int16(500 * rng.NormFloat64())
+	}
+	if _, ok := FrameStart(noise); ok {
+		t.Fatal("locked on noise")
+	}
+	const hop = Rate / 5
+	for m := QPSK; m <= QAM64; m++ {
+		pcm, err := Transmit(Frame{Mode: m, Call: "TEST", Payload: []byte("scan")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := FrameStart(pcm[:leader+training*step/2]); ok {
+			t.Fatal("locked on incomplete training")
+		}
+		for pad := 0; pad < hop; pad += 37 {
+			signal := append(noise[:pad:pad], pcm...)
+			found := false
+			for i := 0; i <= leader+pad; i += hop {
+				start, ok := FrameStart(signal[i : i+2*hop])
+				if !ok {
+					continue
+				}
+				if d := i + start - pad; d < -1 || d > 1 {
+					t.Fatalf("mode %d: start %d away from expected", m, d)
+				}
+				found = true
+				break
+			}
+			if !found {
+				t.Fatalf("mode %d: missed start with %d samples of padding", m, pad)
+			}
+		}
+	}
+}
+
+func TestScanTransients(t *testing.T) {
+	// Starting or muting the microphone can produce isolated clicks at
+	// the edges of a quiet section.
+	pcm := make([]int16, Rate/2)
+	for _, n := range []int{1, 4, 12, 30, 60, 150} {
+		clear(pcm)
+		for i := range n {
+			pcm[Rate/4+i] = 12000
+		}
+		if start, ok := FrameStart(pcm); ok {
+			t.Errorf("locked on %d-sample pulse at %d", n, start)
+		}
+	}
+}
+
+func TestScanNoiseBursts(t *testing.T) {
+	rng := rand.New(rand.NewSource(36))
+	pcm := make([]int16, Rate/2)
+	for trial := range 64 {
+		for i := range pcm {
+			pcm[i] = int16(200 * rng.NormFloat64())
+		}
+		// A 1 ms impulse over the microphone noise floor.
+		for i := range 12 {
+			pcm[Rate/5+i] = int16(max(-32768, min(32767, 11500*rng.NormFloat64())))
+		}
+		if _, ok := FrameStart(pcm); ok {
+			t.Fatalf("false start on noise burst %d", trial)
+		}
+	}
+}
+
+func TestDamagedMarkers(t *testing.T) {
+	data := bytes.Repeat([]byte("voice path"), 110)
+	x, err := Transmit(Frame{QPSK, "TEST", data})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := map[string][]int16{
+		"missing trailer":              x[:leader+endData*step],
+		"muted trailer":                append([]int16(nil), x...),
+		"muted first 35ms of training": append([]int16(nil), x...),
+	}
+	clear(tests["muted trailer"][leader+endData*step:])
+	clear(tests["muted first 35ms of training"][leader : leader+70*step])
+	for name, pcm := range tests {
+		t.Run(name, func(t *testing.T) {
+			for _, ppm := range []int{0, 140, -140} {
+				y := make([]int16, 1807)
+				for i := 0; ; i++ {
+					pos := float64(i) * (1 + float64(ppm)/1e6)
+					j := int(pos)
+					if j+1 >= len(pcm) {
+						break
+					}
+					y = append(y, int16(float64(pcm[j])+(float64(pcm[j+1])-float64(pcm[j]))*(pos-float64(j))))
+				}
+				f, err := Receive(y)
+				if err != nil || !bytes.Equal(f.Payload, data) {
+					t.Fatal(ppm, err)
+				}
+			}
+		})
+	}
+}
+
+func TestAcquisitionHints(t *testing.T) {
+	x, _ := Transmit(Frame{QPSK, "TEST", []byte("example")})
+	for _, c := range []struct {
+		pcm  []int16
+		want string
+	}{
+		{x[:Rate*3], "3.00 s"},
+		{make([]int16, Samples), "start marker"},
+		{append(make([]int16, Rate*2), x[:Rate*4]...), "ended"},
+	} {
+		if _, err := Receive(c.pcm); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("want %q, got %v", c.want, err)
+		}
+	}
+}

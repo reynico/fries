@@ -1,0 +1,51 @@
+package burst
+
+import (
+	"bytes"
+	"math/rand"
+	"testing"
+)
+
+func TestAudio(t *testing.T) {
+	rng := rand.New(rand.NewSource(27))
+	for mode := QPSK; mode <= QAM64; mode++ {
+		data := make([]byte, mode.Capacity())
+		rng.Read(data)
+		samples, err := Transmit(Frame{mode, "n0call", data})
+		if err != nil || len(samples) != 60000 {
+			t.Fatal(err, len(samples))
+		}
+		for _, drift := range []float64{0, 0.0001, -0.0001} {
+			pcm := samples
+			if drift != 0 {
+				pcm = make([]int16, 1427)
+				// Late squelch, clock error, gain, phase inversion, echo and noise.
+				for j := 1400; j < len(samples)-10; j++ {
+					p := float64(j) * (1 + drift)
+					i := int(p)
+					a, b := float64(samples[i]), float64(samples[i+1])
+					s := a + (b-a)*(p-float64(i)) + .16*float64(samples[i-5])
+					pcm = append(pcm, int16(-.65*s+190*rng.NormFloat64()))
+				}
+			}
+			out, err := Receive(pcm)
+			if err != nil || out.Mode != mode || out.Call != "N0CALL" || !bytes.Equal(data, out.Payload) {
+				t.Fatal(mode, drift, err)
+			}
+		}
+	}
+}
+
+func TestReject(t *testing.T) {
+	if _, err := Transmit(Frame{QPSK, "TEST", make([]byte, 1298)}); err == nil {
+		t.Fatal("oversized packet")
+	}
+	if _, err := Receive(make([]int16, Samples)); err == nil {
+		t.Fatal("silence")
+	}
+	x, _ := Transmit(Frame{QAM64, "TEST", []byte{1, 2, 3}})
+	clear(x[15000:45000])
+	if _, err := Receive(x); err == nil {
+		t.Fatal("corrupt payload")
+	}
+}
