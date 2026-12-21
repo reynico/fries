@@ -1,0 +1,10 @@
+name: fries
+services:
+  web:
+    build: .
+    image: fries
+    ports:
+      - "127.0.0.1:8084:8082"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

@@ -1,0 +1,9 @@
+*
+!go.mod
+!burst/
+!burst/**/*.go
+!web/
+!web/*.go
+!web/index.html
+!web/capture.js
+!experiments/channel/*.go
