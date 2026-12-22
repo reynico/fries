@@ -127,3 +127,34 @@ func TestFitRejectsInvalidInput(t *testing.T) {
 		}
 	}
 }
+
+func TestPhoneRotation(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("needs FFmpeg")
+	}
+	img := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	fill(img, 0, 0, 320, 480, gray(200))
+	fill(img, 320, 0, 320, 480, gray(50))
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	// EXIF orientation 6 displays the left half at the top.
+	exif := []byte{
+		0xff, 0xe1, 0, 34, 'E', 'x', 'i', 'f', 0, 0,
+		'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1,
+		0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0,
+	}
+	src := append(append([]byte{0xff, 0xd8}, exif...), buf.Bytes()[2:]...)
+	out := roundTrip(t, src, burst.QAM64)
+	got, err := png.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	top, _, _, _ := got.At(320, 60).RGBA()
+	bottom, _, _, _ := got.At(320, 420).RGBA()
+	side, _, _, _ := got.At(100, 240).RGBA()
+	if top < 40000 || bottom > 20000 || side > 1000 {
+		t.Fatal("expected a clockwise portrait", top, bottom, side)
+	}
+}

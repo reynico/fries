@@ -70,8 +70,8 @@ func Encode(ctx context.Context, input []byte, call string, mode burst.Profile) 
 		return burst.Frame{}, errors.New("choose a PNG or JPEG up to 24 megapixels")
 	}
 	format := kind + "_pipe"
-	// Resize large phone photos once before trying different AV1 settings.
-	if cfg.Width != 640 || cfg.Height != 480 {
+	// FFmpeg applies EXIF rotation. Even a 640 × 480 JPEG may be a portrait.
+	if kind == "jpeg" || cfg.Width != 640 || cfg.Height != 480 {
 		input, err = toPNG(ctx, input, format, "-vf", fitCanvas)
 		if err != nil {
 			return burst.Frame{}, err
