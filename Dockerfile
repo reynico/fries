@@ -55,6 +55,20 @@ RUN version=$(sha256sum * | sha256sum | cut -c1-16) && sed -i "s/BUILD_HASH/$ver
 FROM scratch AS pages
 COPY --from=browser /site/ /
 
+FROM golang:1.25-alpine AS check
+RUN apk add --no-cache chromium ffmpeg nodejs && \
+    wget -qO /tmp/pw.tgz https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.1.tgz && \
+    echo "278b23535e0c0047aba3e773dc6733320afcc029d045664ee56b6e0d272ec743  /tmp/pw.tgz" | sha256sum -c - && \
+    mkdir -p /node_modules/playwright-core && \
+    tar xzf /tmp/pw.tgz -C /node_modules/playwright-core --strip-components=1
+WORKDIR /src
+COPY . .
+COPY --from=pages / /site/
+RUN --network=none go vet ./... && FRIES_SITE=/site go test -count=1 ./...
+
+FROM scratch AS verified
+COPY --from=check /site/ /
+
 FROM busybox:1.37
 COPY --from=pages / /www/
 RUN printf ".wasm:application/wasm\\n.js:text/javascript\\n" > /etc/httpd.conf
