@@ -46,6 +46,13 @@ Balanced and Fast carry two and three [DVB-S2 short frames](https://www.etsi.org
 
 [Channel simulator](experiments/channel/README.md)
 
+## Offline use from Go
+
+- [`github.com/reynico/fries/burst`](burst) converts frames to and from 12 kHz mono PCM with `Transmit` and `Receive`. It uses only the Go standard library. Use `WAV` and `ReadWAV` for files.
+- [`github.com/reynico/fries/picture`](picture) prepares a JPEG or PNG for transmission with `Encode` and renders a received frame as PNG with `Decode`. These two functions need a local `ffmpeg` with `libaom-av1`.
+
+See the [image and audio round trip](picture/codec_test.go) for a complete example.
+
 ## Tests
 
 Run the Go and browser tests and write the static site to `dist/`.
