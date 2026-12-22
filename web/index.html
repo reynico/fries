@@ -117,6 +117,7 @@ dialog .row{justify-content:flex-end}
 <span>Five-second Radio Image Exchange System</span>
 <a href="https://github.com/reynico/fries" target="_blank" rel="noopener noreferrer">github.com/reynico/fries</a>
 </footer>
+<script src="radio.js"></script>
 <script>
 const el=id=>document.getElementById(id)
 let photo, audio, rate, stopRecording, loopback=false
@@ -153,10 +154,17 @@ const drop=el("drop")
 function callsign(){
  return call.value.toUpperCase()||call.defaultValue
 }
-function updateBars(){
+let card
+async function updateBars(){
  if(photo)return
- preview.alt="Color bars"
- preview.src="/bars.png?"+new URLSearchParams({call:call.validity.valid?callsign():call.defaultValue})
+ const request=card=radio("bars",{call:call.validity.valid?callsign():call.defaultValue})
+ try{
+  const {blob}=await request
+  if(request!==card||photo)return
+  release(preview)
+  preview.alt="Color bars"
+  preview.src=URL.createObjectURL(blob)
+ }catch(e){if(request===card&&!photo)showStatus("tx",e.message,true)}
 }
 call.oninput=()=>{reset();updateBars()}
 updateBars()
@@ -207,11 +215,6 @@ drop.ondrop=e=>{
  e.preventDefault()
  drop.classList.remove("dragging")
  openPhoto(e.dataTransfer.files[0])
-}
-async function post(path,body,signal){
- const res=await fetch(path,{method:"POST",body,signal})
- if(!res.ok)throw Object.assign(Error((await res.text()).trim()),{status:res.status})
- return {blob:await res.blob(),info:res.headers.get("X-Result")}
 }
 function displayImage(out){
  release(el("received"))
@@ -308,7 +311,7 @@ async function receive(generated=false){
  el("origin").textContent=audio.name||""
  showStatus("rx","Decoding…")
  try{
-  const out=await post(rate?"/decode?rate="+rate:"/decode",audio)
+  const out=await radio("decode",{body:audio,rate})
   displayImage(out)
  }catch(e){
   showStatus("rx",e.message,true)
@@ -323,9 +326,8 @@ el("run").onclick=async()=>{
  audio=null;busy(true)
  showStatus("tx","Encoding…")
  try{
-  const params=new URLSearchParams({call:callsign()})
-  const picture=photo||await (await fetch(preview.src)).blob()
-  const out=await post("/encode?"+params,picture)
+  const body=photo||(await card).blob
+  const out=await radio("encode",{body,call:callsign()})
   audio=out.blob;rate=0
   el("save").href=el("player").src=URL.createObjectURL(audio)
   el("save").hidden=el("player").hidden=false
@@ -374,7 +376,7 @@ function inputMeter(){
 el("export").onclick=async()=>{
  busy(true)
  try{
-  const out=await post("/capture?rate="+rate,audio)
+  const out=await radio("capture",{body:audio,rate})
   const link=document.createElement("a")
   link.href=URL.createObjectURL(out.blob)
   link.download="receiver-input.wav"
@@ -409,7 +411,7 @@ function scanner(hz,signal,onError){
  }
  async function probe(){
   const from=cursor
-  const result=await post("/scan?rate="+hz,windowAt(from,from+2*hop),signal)
+  const result=await radio("scan",{body:windowAt(from,from+2*hop),rate:hz},signal)
   const offset=await result.blob.text()
   if(signal.aborted)return
   cursor+=hop
@@ -428,7 +430,7 @@ function scanner(hz,signal,onError){
   const frame=new Blob([windowAt(Math.max(0,start),start+duration)])
   let valid=false
   try{
-   const out=await post("/decode?rate="+hz,frame,signal)
+   const out=await radio("decode",{body:frame,rate:hz},signal)
    if(signal.aborted)return
    valid=true
    displayImage(out)

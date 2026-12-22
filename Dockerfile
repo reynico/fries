@@ -31,9 +31,29 @@ ENV CGO_ENABLED=0 GOPROXY=off
 COPY . .
 RUN go test -count=1 ./... && go vet ./... && go build -trimpath -o /fries ./web
 
-FROM alpine:3.24
+FROM alpine:3.24 AS native
 RUN apk add --no-cache ffmpeg
 COPY --from=build /fries /fries
 USER 65532:65532
 EXPOSE 8082
 ENTRYPOINT ["/fries"]
+
+FROM golang:1.25-alpine AS browser
+WORKDIR /src
+ENV CGO_ENABLED=0 GOPROXY=off
+COPY go.mod .
+COPY burst burst
+COPY web web
+RUN GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o /site/fries.wasm ./web && \
+    cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/index.html web/capture.js web/radio.js web/worker.js /site/
+
+FROM scratch AS pages
+COPY --from=browser /site/ /
+COPY --from=codecs /codec/ /
+
+FROM busybox:1.37
+COPY --from=pages / /www/
+RUN printf ".wasm:application/wasm\\n.js:text/javascript\\n" > /etc/httpd.conf
+USER 65532:65532
+EXPOSE 8082
+ENTRYPOINT ["httpd","-f","-p","8082","-h","/www","-c","/etc/httpd.conf"]

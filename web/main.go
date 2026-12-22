@@ -20,6 +20,9 @@ var page []byte
 //go:embed capture.js
 var capture []byte
 
+//go:embed native.js
+var native []byte
+
 func process(ctx context.Context, r *http.Request, body []byte) (result, error) {
 	q := r.URL.Query()
 	rate, _ := strconv.Atoi(q.Get("rate"))
@@ -52,6 +55,10 @@ func handler() http.Handler {
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(page)
+	})
+	mux.HandleFunc("GET /radio.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript")
+		w.Write(native)
 	})
 	mux.HandleFunc("GET /capture.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript")

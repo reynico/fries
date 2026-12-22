@@ -5,6 +5,6 @@
 !web/
 !web/*.go
 !web/index.html
-!web/capture.js
+!web/*.js
 !experiments/channel/*.go
 !web/codec/*.c
