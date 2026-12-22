@@ -1,3 +1,4 @@
+import {readFile} from "node:fs/promises"
 import assert from "node:assert/strict"
 import {chromium} from "playwright-core"
 
@@ -46,6 +47,24 @@ try{
  await page.click("#run")
  await received("N0CALL")
  await save("#save","bars.wav")
+
+ // Mute the second 1.125 s slot in the browser's own 12 kHz WAV.
+ const damaged=await readFile(dir+"/bars.wav")
+ const start=44+2*(5400+13500)
+ damaged.fill(0,start,start+2*13500)
+ await page.setInputFiles("#wav",{name:"fade.wav",mimeType:"audio/wav",buffer:damaged})
+ await received("N0CALL")
+ const missing=await page.evaluate(async()=>{
+  const img=document.getElementById("received")
+  await img.decode()
+  const ctx=new OffscreenCanvas(640,480).getContext("2d")
+  ctx.drawImage(img,0,0)
+  return [0,1,2,3].map(i=>{
+   const pixels=ctx.getImageData(i%2*320,(i>>1)*240,320,240).data
+   return pixels.every((v,k)=>v===(k%4===3?255:0))
+  })
+ })
+ assert.deepEqual(missing,[false,true,false,false])
 
  // A noisy portrait forces the encoder to trade resolution for file size.
  await page.evaluate(async()=>{

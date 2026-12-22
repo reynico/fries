@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
 	"math"
 	"strconv"
@@ -17,18 +18,21 @@ type result struct {
 }
 
 type picture struct {
-	mode    burst.Profile
-	stream  []byte
+	frame   burst.Frame
 	setting string
 }
 
-func fit(width, height int, mode string, encode func(w, h, crf int) ([]byte, error)) (picture, error) {
-	const fullSize, maxCRF = 640, 52
+// The codec scales the source to w × h before cropping each region.
+type encoder func(w, h int, crop image.Rectangle, crf int) ([]byte, error)
+
+func fit(width, height int, mode string, encode encoder) (picture, error) {
+	const fullSize = 640
 	var profile burst.Profile
 	var target int
+	maxCRF := 52
 	switch mode {
 	case "robust":
-		profile, target = burst.QPSK, 360
+		profile, target, maxCRF = burst.TiledQPSK, 360, 56
 	case "balanced":
 		profile, target = burst.QAM16, 512
 	case "fast", "":
@@ -36,73 +40,117 @@ func fit(width, height int, mode string, encode func(w, h, crf int) ([]byte, err
 	default:
 		return picture{}, errors.New("unknown transmit mode")
 	}
-	limit := profile.Capacity()
+	limit, grid := profile.Capacity(), 1
+	if profile == burst.TiledQPSK {
+		limit, grid = burst.TileCapacity, 2
+	}
 
-	// Scale both dimensions by the same fraction of the 640 × 480 canvas.
-	try := func(crf, size int) (picture, error) {
-		w := max(1, (width*size+fullSize/2)/fullSize)
-		h := max(1, (height*size+fullSize/2)/fullSize)
-		setting := "lossless"
-		if crf > 0 {
-			setting = fmt.Sprintf("CRF %d", crf)
+	// Try the same scale across the grid. An empty slice means a region overflowed.
+	scaled := func(d, size int) int { return max(1, (d*size+fullSize*grid/2)/(fullSize*grid)) }
+	region := func(w, h, i int) image.Rectangle { return image.Rect(0, 0, w, h).Add(image.Pt(i%grid*w, i/grid*h)) }
+	try := func(size, crf int) ([][]byte, error) {
+		w, h := scaled(width, size), scaled(height, size)
+		streams := make([][]byte, grid*grid)
+		for i := range streams {
+			crop := region(w, h, i)
+			b, err := encode(w*grid, h*grid, crop, crf)
+			if err != nil {
+				return nil, err
+			}
+			if len(b) > limit {
+				return nil, nil
+			}
+			streams[i] = b
 		}
-		stream, err := encode(w, h, crf)
-		return picture{profile, stream, fmt.Sprintf("%d x %d / %s", w, h, setting)}, err
+		return streams, nil
 	}
-
-	// Simple images can fit losslessly at full resolution in any mode.
-	best, err := try(0, fullSize)
-	if err != nil || len(best.stream) <= limit {
-		return best, err
+	// Try lossless first. Simple graphics may still fit at full size with light compression.
+	size, q := fullSize, 0
+	best, err := try(size, q)
+	if err == nil && best == nil && grid == 2 {
+		q = 8
+		best, err = try(size, q)
 	}
-
-	// Find the largest size that fits, then spend any spare bytes on quality.
-	size := target
-	best, err = try(maxCRF, size)
+	if err == nil && best == nil {
+		q = maxCRF
+		size, best, err = fitSize(target, func(size int) ([][]byte, error) { return try(size, q) })
+	}
 	if err != nil {
 		return picture{}, err
 	}
-	if len(best.stream) > limit {
-		size = 0
-		for upper := target; upper-size > 8; {
-			mid := (size + upper) / 2
-			p, err := try(maxCRF, mid)
+	if best == nil {
+		return picture{}, fmt.Errorf("cannot fit image in %d bytes", profile.Capacity())
+	}
+
+	// Spend each region's remaining bytes on detail.
+	w, h := scaled(width, size), scaled(height, size)
+	worst := 0
+	for i := range best {
+		crop := region(w, h, i)
+		low, high := -1, q
+		for low+1 < high {
+			mid := (low + high) / 2
+			b, err := encode(w*grid, h*grid, crop, mid)
 			if err != nil {
 				return picture{}, err
 			}
-			if len(p.stream) <= limit {
-				size = mid
-				best = p
+			if len(b) <= limit {
+				high, best[i] = mid, b
 			} else {
-				upper = mid
+				low = mid
 			}
 		}
-		if size == 0 {
-			return picture{}, fmt.Errorf("cannot fit image in %d bytes", limit)
+		worst = max(worst, high)
+	}
+	frame := burst.Frame{Mode: profile}
+	if grid == 2 {
+		copy(frame.Tiles[:], best)
+	} else {
+		frame.Payload = best[0]
+	}
+	setting := "lossless"
+	if worst != 0 {
+		setting = fmt.Sprintf("CRF %d", worst)
+		if grid == 2 {
+			setting = "max " + setting
 		}
 	}
-	for low, high := -1, maxCRF; low+1 < high; {
-		mid := (high + low) / 2
-		p, err := try(mid, size)
+	return picture{frame, fmt.Sprintf("%d x %d / %s", w*grid, h*grid, setting)}, nil
+}
+
+// Search below the target only if its largest region exceeds the budget.
+func fitSize(target int, try func(int) ([][]byte, error)) (int, [][]byte, error) {
+	best, err := try(target)
+	if best != nil || err != nil {
+		return target, best, err
+	}
+	size := 0
+	for upper := target; upper-size > 8; {
+		mid := (size + upper) / 2
+		streams, err := try(mid)
 		if err != nil {
-			return picture{}, err
+			return 0, nil, err
 		}
-		if len(p.stream) <= limit {
-			high = mid
-			best = p
+		if streams != nil {
+			size, best = mid, streams
 		} else {
-			low = mid
+			upper = mid
 		}
 	}
-	return best, nil
+	return size, best, nil
 }
 
 func transmit(call string, p picture) (result, error) {
-	x, err := burst.Transmit(burst.Frame{Mode: p.mode, Call: call, Payload: p.stream})
+	p.frame.Call = call
+	x, err := burst.Transmit(p.frame)
 	if err != nil {
 		return result{}, err
 	}
-	info := fmt.Sprintf("%d of %d bytes / %s", len(p.stream), p.mode.Capacity(), p.setting)
+	size := len(p.frame.Payload)
+	for _, b := range p.frame.Tiles {
+		size += len(b)
+	}
+	info := fmt.Sprintf("%d of %d bytes / %s", size, p.frame.Mode.Capacity(), p.setting)
 	return result{burst.WAV(x), "audio/wav", info}, nil
 }
 

@@ -13,6 +13,7 @@ import (
 	"log"
 	"os/exec"
 	"strconv"
+	"strings"
 
 	"github.com/reynico/fries/burst"
 )
@@ -61,16 +62,24 @@ func compress(ctx context.Context, input []byte, mode string) (picture, error) {
 		}
 	}
 
-	return fit(cfg.Width, cfg.Height, mode, func(w, h, crf int) ([]byte, error) {
-		var args []string
+	return fit(cfg.Width, cfg.Height, mode, func(w, h int, crop image.Rectangle, crf int) ([]byte, error) {
+		var args, filters []string
 		if w != cfg.Width || h != cfg.Height {
-			args = append(args, "-vf", fmt.Sprintf("scale=%d:%d:flags=lanczos", w, h))
+			filters = append(filters, fmt.Sprintf("scale=%d:%d:flags=lanczos", w, h))
 		}
-		pix := "gbrp"
+		if crop.Dx() != w || crop.Dy() != h {
+			filters = append(filters, "format=rgb24", fmt.Sprintf("crop=%d:%d:%d:%d", crop.Dx(), crop.Dy(), crop.Min.X, crop.Min.Y))
+		}
+		if len(filters) != 0 {
+			args = append(args, "-vf", strings.Join(filters, ","))
+		}
+		pix, speed := "gbrp", "4"
 		if crf > 0 {
 			pix = "yuv420p"
+		} else if crop.Dx() != w {
+			speed = "1"
 		}
-		args = append(args, "-c:v", "libaom-av1", "-cpu-used", "4", "-still-picture", "1",
+		args = append(args, "-c:v", "libaom-av1", "-cpu-used", speed, "-still-picture", "1",
 			"-b:v", "0", "-crf", strconv.Itoa(crf), "-pix_fmt", pix, "-f", "obu")
 		return ffmpeg(ctx, input, format, args...)
 	})

@@ -26,8 +26,8 @@ func run(action, call string, rate int, data js.Value) (result, error) {
 		return bars(call)
 	case "encode":
 		// The worker keeps the source bitmap and only passes compressed bytes to Go.
-		p, err := fit(data.Get("width").Int(), data.Get("height").Int(), data.Get("mode").String(), func(w, h, crf int) ([]byte, error) {
-			b := data.Call("encode", w, h, crf)
+		p, err := fit(data.Get("width").Int(), data.Get("height").Int(), data.Get("mode").String(), func(w, h int, crop image.Rectangle, crf int) ([]byte, error) {
+			b := data.Call("encode", w, h, crf, crop.Min.X, crop.Min.Y, crop.Dx(), crop.Dy())
 			if b.IsNull() {
 				return nil, errors.New("AV1 encoding failed")
 			}

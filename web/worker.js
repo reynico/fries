@@ -25,15 +25,19 @@ async function encode(call,mode,file,codec){
   if(image.width*image.height>24000000)throw Error("Choose a photo up to 24 megapixels.")
   src.drawImage(image,0,0,width,height)
  }finally{image.close()}
- let last
- return fries("encode",call,0,{width,height,mode,encode(w,h,crf){
-  if(!last||last.width!==w||last.height!==h){
+ let last,crop
+ return fries("encode",call,0,{width,height,mode,encode(w,h,crf,x,y,cw,ch){
+  if(!last||last.canvas.width!==w||last.canvas.height!==h){
    const ctx=canvas(w,h)
    ctx.drawImage(src.canvas,0,0,w,h)
-   last=ctx.getImageData(0,0,w,h)
+   last=ctx
+   crop=null
   }
-  codec.HEAPU8.set(last.data,codec._rgba())
-  const n=codec._encode(w,h,crf)
+  if(!crop||crop.x!==x||crop.y!==y)crop={x,y,data:last.getImageData(x,y,cw,ch).data}
+  codec.HEAPU8.set(crop.data,codec._rgba())
+  // The extra lossless search keeps sharp edges within a tile's budget.
+  const speed=cw!==w&&crf===0?1:6
+  const n=codec._encode(cw,ch,crf,speed)
   if(!n)return null
   // Oversized attempts only need to tell the size search to keep going.
   if(n>4096)return new Uint8Array(4096)
