@@ -2,7 +2,11 @@ package fec
 
 import "math"
 
-const Bits = 16200
+const (
+	Bits      = 16200
+	TileBits  = Bits / 4
+	TileBytes = TileBits * 2 / 3 / 8 // Four unused data bits.
+)
 
 // Parity accumulator addresses, ETSI EN 302 307, table C.6.
 // Each row describes the first bit in a group of 360.
@@ -39,25 +43,48 @@ var addresses = [][]int{
 	{14, 1129, 3894},
 }
 
-var checks [Bits - outerBits][]int
-var edges int
+type ldpc struct {
+	checks [][]int
+	edges  int
+}
 
-func init() {
+var full = newLDPC(360)
+
+// FRIES tiles use a smaller lifting factor and a CRC in place of BCH.
+var tile = newLDPC(90)
+
+func newLDPC(group int) ldpc {
+	checks := make([][]int, 15*group)
+	data := len(addresses) * group
 	for r, row := range addresses {
-		for j := range 360 {
+		for j := range group {
 			for _, a := range row {
 				k := (a + 15*j) % len(checks)
-				checks[k] = append(checks[k], r*360+j)
+				checks[k] = append(checks[k], r*group+j)
 			}
 		}
 	}
+	edges := 0
 	for k := range checks {
 		if k > 0 {
-			checks[k] = append(checks[k], outerBits+k-1)
+			checks[k] = append(checks[k], data+k-1)
 		}
-		checks[k] = append(checks[k], outerBits+k)
+		checks[k] = append(checks[k], data+k)
 		edges += len(checks[k])
 	}
+	return ldpc{checks, edges}
+}
+
+func EncodeTile(data []byte) []byte {
+	if len(data) != TileBytes {
+		panic("wrong tile length")
+	}
+	word := make([]byte, TileBits)
+	for i := range len(data) * 8 {
+		word[i] = data[i/8] >> (7 - i%8) & 1
+	}
+	tile.encode(word)
+	return word
 }
 
 func Encode(data []byte) []byte {
@@ -66,16 +93,21 @@ func Encode(data []byte) []byte {
 	}
 	word := make([]byte, Bits)
 	copy(word, protect(data))
-	for i, row := range checks {
-		for _, k := range row[:len(row)-1] {
-			word[outerBits+i] ^= word[k]
-		}
-	}
+	full.encode(word)
 	return word
 }
 
-func satisfied(soft []float64) bool {
-	for _, row := range checks {
+func (c ldpc) encode(word []byte) {
+	for _, row := range c.checks {
+		parity := row[len(row)-1]
+		for _, k := range row[:len(row)-1] {
+			word[parity] ^= word[k]
+		}
+	}
+}
+
+func (c ldpc) satisfied(soft []float64) bool {
+	for _, row := range c.checks {
 		odd := false
 		for _, k := range row {
 			if soft[k] < 0 {
@@ -89,19 +121,30 @@ func satisfied(soft []float64) bool {
 	return true
 }
 
-// Decode uses layered normalized min-sum. Positive scores favor a zero.
-// The input is updated in place. The outer code gets the final hard decisions.
-func Decode(soft []float64) ([]byte, bool) {
-	if len(soft) != Bits {
-		return nil, false
+// DecodeTile returns hard decisions. The caller checks the tile CRC.
+func DecodeTile(soft []float64) []byte {
+	if len(soft) != TileBits {
+		panic("wrong tile length")
 	}
+	tile.decode(soft)
+	data := make([]byte, TileBytes)
+	for i, v := range soft[:TileBytes*8] {
+		if v < 0 {
+			data[i/8] |= 1 << (7 - i%8)
+		}
+	}
+	return data
+}
+
+// Layered normalized min-sum updates scores in place. Positive favors zero.
+func (c ldpc) decode(soft []float64) {
 	var messages []float64
-	for iter := 0; iter < 30 && !satisfied(soft); iter++ {
+	for iter := 0; iter < 30 && !c.satisfied(soft); iter++ {
 		if iter == 0 {
-			messages = make([]float64, edges)
+			messages = make([]float64, c.edges)
 		}
 		offset := 0
-		for _, row := range checks {
+		for _, row := range c.checks {
 			first, second := math.Inf(1), math.Inf(1)
 			sign := 0.8
 			for j, k := range row {
@@ -130,6 +173,13 @@ func Decode(soft []float64) ([]byte, bool) {
 			offset += len(row)
 		}
 	}
+}
+
+func Decode(soft []float64) ([]byte, bool) {
+	if len(soft) != Bits {
+		return nil, false
+	}
+	full.decode(soft)
 	bits := make([]byte, outerBits)
 	for i := range bits {
 		if soft[i] < 0 {

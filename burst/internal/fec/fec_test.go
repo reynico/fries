@@ -30,7 +30,7 @@ func TestShortFrame(t *testing.T) {
 	for i, b := range Encode(data) {
 		scores[i] = 1 - 2*float64(b)
 	}
-	if !satisfied(scores) {
+	if !full.satisfied(scores) {
 		t.Fatal("parity checks failed")
 	}
 	for i := range scores {
@@ -39,5 +39,24 @@ func TestShortFrame(t *testing.T) {
 	out, ok := Decode(scores)
 	if !ok || !bytes.Equal(data, out) {
 		t.Fatal("failed to correct noisy codeword")
+	}
+}
+
+func TestTile(t *testing.T) {
+	rng := rand.New(rand.NewSource(42))
+	data := make([]byte, TileBytes)
+	rng.Read(data)
+	scores := make([]float64, TileBits)
+	for i, b := range EncodeTile(data) {
+		scores[i] = 1 - 2*float64(b)
+	}
+	if !tile.satisfied(scores) {
+		t.Fatal("tile parity checks failed")
+	}
+	for i := range scores {
+		scores[i] += 0.45 * rng.NormFloat64()
+	}
+	if !bytes.Equal(data, DecodeTile(scores)) {
+		t.Fatal("failed to correct noisy tile")
 	}
 }
