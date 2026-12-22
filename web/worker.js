@@ -69,14 +69,15 @@ async function picture(out){
 self.onmessage=async({data:{id,action,call="",mode="",rate=0,body}})=>{
  try{
   await ready
-  if(body?.size>20*1024*1024)throw Error("Input too large (20 MiB maximum)")
+  if((body?.size??body?.byteLength)>20*1024*1024)throw Error("Input too large (20 MiB maximum)")
   let out
   if(action==="encode"){
    try{out=encode(call,mode,body,await (av1??=AV1()))}
    finally{body.close()}
   }else{
-   const bytes=body instanceof Blob?await body.arrayBuffer():body?.buffer
-   const input=new Uint8Array(bytes)
+   let input=body
+   if(body instanceof Blob)input=new Uint8Array(await body.arrayBuffer())
+   else if(ArrayBuffer.isView(body))input=new Uint8Array(body.buffer,body.byteOffset,body.byteLength)
    if(action==="scan")return postMessage({id,...fries(action,call,rate,input)})
    if(action==="decode"){
     const codec=await (av1??=AV1())

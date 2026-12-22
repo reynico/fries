@@ -55,13 +55,15 @@ try{
  const offsets=await page.evaluate(async samples=>{
   const offsets=[]
   for(const pad of [0,600]){
-   const body=new Float32Array(samples.length+pad)
+   // The extra audio around the view must not reach the scanner.
+   const body=new Float32Array(samples.length+pad+200).subarray(100,-100)
    body.set(samples.map(v=>v/32768),pad)
    offsets.push((await radio("scan",{body,rate:12000})).offset)
   }
   return offsets
  },samples)
  assert.deepEqual(offsets,[0,600])
+ await assert.rejects(page.evaluate(()=>radio("capture",{body:new Uint8Array(20*1024*1024+1),rate:48000})),/Input too large/)
  for(const rate of [44100,48000]){
   const result=await page.evaluate(async({samples,rate})=>{
    const body=new Float32Array(rate*2/5)
