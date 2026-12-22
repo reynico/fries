@@ -54,6 +54,17 @@ func TestAudio(t *testing.T) {
 	}
 }
 
+func TestCallsignAlphabet(t *testing.T) {
+	if call, err := NormalizeCallsign(" n0call/p "); err != nil || call != "N0CALL/P" {
+		t.Fatal(call, err)
+	}
+	for _, call := range []string{"", "A B", "A-B", "A_1", "n0call", "Ñ", "1234567890123"} {
+		if validCallsign(call) {
+			t.Errorf("accepted %q in a frame", call)
+		}
+	}
+}
+
 func TestReject(t *testing.T) {
 	for _, mode := range []Profile{1, QPSK} {
 		if _, err := Transmit(Frame{Mode: mode, Call: "TEST", Payload: []byte("image")}); err == nil {

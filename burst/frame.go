@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"hash/crc32"
-	"regexp"
 	"strings"
 
 	"github.com/reynico/fries/burst/internal/fec"
@@ -40,13 +39,25 @@ type Frame struct {
 	Tiles   [4][]byte // QPSK, in reading order. Missing tiles are nil.
 }
 
-var station = regexp.MustCompile("^[A-Z0-9/]{1,12}$")
 var invalid = errors.New("Frame check failed")
+
+func validCallsign(call string) bool {
+	if len(call) == 0 || len(call) > 12 {
+		return false
+	}
+	for i := range len(call) {
+		// Index zero is the space reserved for padding.
+		if strings.IndexByte(alphabet, call[i]) <= 0 {
+			return false
+		}
+	}
+	return true
+}
 
 // NormalizeCallsign returns the uppercase station ID used in the frame header.
 func NormalizeCallsign(call string) (string, error) {
 	call = strings.ToUpper(strings.TrimSpace(call))
-	if !station.MatchString(call) {
+	if !validCallsign(call) {
 		return "", errors.New("enter a callsign of 1–12 letters, digits or slashes")
 	}
 	return call, nil
@@ -100,7 +111,7 @@ func (partial *Frame) parse(mode Profile, metrics []float64) (Frame, error) {
 	call := strings.TrimRight(string(data[6:18]), "\x00")
 	checksum := binary.BigEndian.Uint32(data[28:])
 	clear(data[28:32])
-	if string(data[:2]) != "B5" || Profile(data[2]) != mode || !station.MatchString(call) || length < 1 || length > mode.Capacity() || crc32.ChecksumIEEE(data) != checksum {
+	if string(data[:2]) != "B5" || Profile(data[2]) != mode || !validCallsign(call) || length < 1 || length > mode.Capacity() || crc32.ChecksumIEEE(data) != checksum {
 		return Frame{}, invalid
 	}
 	return Frame{Mode: mode, Call: call, Payload: data[header : header+length]}, nil
