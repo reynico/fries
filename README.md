@@ -34,14 +34,12 @@ The encoder scales down photos as needed. The receiver preserves the aspect rati
 
 [Channel simulator](experiments/channel/README.md)
 
-## Cloudflare Pages
+## Cloudflare
 
-Build the site and test WAV exchange between offline Chromium and the native Go and FFmpeg app.
+Connect the repository to [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) as `fries`. Use the repository root and the default deploy and preview commands. Leave the build command blank. Wrangler runs `sh build.sh` and publishes `dist/` as static assets.
+
+GitHub Actions runs the tests independently. This command runs the same checks locally and writes the site to `dist/`.
 
 ```sh
 docker build --target verified --output type=local,dest=dist .
 ```
-
-Upload `dist/` to a [Direct Upload project](https://developers.cloudflare.com/pages/get-started/direct-upload/) with `main` as its production branch.
-
-For automatic deployment, set two GitHub Actions secrets, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Give the token [Pages Edit access](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/). Set the repository variable `CLOUDFLARE_PAGES_PROJECT` to your project name. The workflow deploys after tests pass on `main`.
