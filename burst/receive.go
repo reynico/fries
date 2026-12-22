@@ -291,7 +291,14 @@ func Receive(pcm []int16) (Frame, error) {
 		}
 	}
 	if best < profileLen/2 {
-		return Frame{}, invalid
+		// A drop in gain after training can leave a clear but quiet marker.
+		var energy float64
+		for _, v := range z[training:startData] {
+			energy += power(v)
+		}
+		if mode != QAM64 || best < .5*math.Sqrt(profileLen*energy) {
+			return Frame{}, invalid
+		}
 	}
 	// Keep the short equalizer as the inexpensive first attempt.
 	var partial Frame
