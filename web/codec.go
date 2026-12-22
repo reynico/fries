@@ -86,7 +86,7 @@ func compress(ctx context.Context, input []byte, mode string) (picture, error) {
 }
 
 func decompress(ctx context.Context, f burst.Frame) ([]byte, error) {
-	if f.Mode == burst.TiledQPSK {
+	if f.Mode == burst.QPSK {
 		return renderTiles(f.Tiles, func(b []byte) (image.Image, error) {
 			raw, err := toPNG(ctx, b, "obu")
 			if err != nil {

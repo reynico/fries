@@ -25,21 +25,21 @@ const (
 )
 
 var (
-	bitOrder                [TiledQPSK + 1][]uint16 // At most 48,600 coded bits.
+	bitOrder                [QPSK + 1][]uint16 // At most 48,600 coded bits.
 	pulse                   [2*span + 1]float64
 	carrier                 [8]complex128
 	syncSeq, pilots, ending []complex128
 )
 
 func init() {
-	for m := QPSK; m <= QAM64; m++ {
+	for _, m := range []Profile{QAM16, QAM64} {
 		bitOrder[m] = interleaver(int(m) * fec.Bits)
 	}
 	// Interleave each tile within its own 225 pilot groups.
 	order := interleaver(fec.TileBits)
 	for i := range 4 {
 		for _, j := range order {
-			bitOrder[TiledQPSK] = append(bitOrder[TiledQPSK], uint16(i*fec.TileBits)+j)
+			bitOrder[QPSK] = append(bitOrder[QPSK], uint16(i*fec.TileBits)+j)
 		}
 	}
 	for i := range carrier {
@@ -72,7 +72,7 @@ func known(seed sequence, n int) []complex128 {
 func marker(m Profile) []complex128 { return known(sequence(m)+90, profileLen) }
 
 func (m Profile) bitsPerAxis() int {
-	if m == TiledQPSK {
+	if m == QPSK {
 		return 1
 	}
 	return int(m)

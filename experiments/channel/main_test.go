@@ -22,7 +22,7 @@ func TestLoopback(t *testing.T) {
 	for _, name := range []string{"clean", "echo", "room"} {
 		t.Run(name, func(t *testing.T) {
 			p := channel(t, name)
-			for m := burst.QPSK; m <= burst.TiledQPSK; m++ {
+			for _, m := range modes {
 				if !trial(m, 101, p) {
 					t.Errorf("mode %d rejected the frame", m)
 				}

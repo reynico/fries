@@ -43,7 +43,7 @@ func run(action, call string, rate int, data js.Value) (result, error) {
 		return captureWAV(bytesFromJS(data), rate)
 	case "decode":
 		f, err := receive(bytesFromJS(data.Get("bytes")), rate)
-		if err != nil || f.Mode != burst.TiledQPSK {
+		if err != nil || f.Mode != burst.QPSK {
 			return result{data: f.Payload, info: f.Call}, err
 		}
 		png, err := renderTiles(f.Tiles, func(b []byte) (image.Image, error) {

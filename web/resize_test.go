@@ -96,7 +96,7 @@ func TestTileBudgets(t *testing.T) {
 		i := r.Min.X/r.Dx() + 2*r.Min.Y/r.Dy()
 		return bytes.Repeat([]byte{byte(i)}, burst.TileCapacity+30+i-crf), nil
 	})
-	if err != nil || p.frame.Mode != burst.TiledQPSK || p.setting != "360 x 270 / max CRF 33" {
+	if err != nil || p.frame.Mode != burst.QPSK || p.setting != "360 x 270 / max CRF 33" {
 		t.Fatal(p.setting, err)
 	}
 	for i, b := range p.frame.Tiles {

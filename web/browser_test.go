@@ -44,10 +44,10 @@ func TestBrowser(t *testing.T) {
 	}
 
 	for name, mode := range map[string]burst.Profile{
-		"bars.wav":     burst.TiledQPSK,
+		"bars.wav":     burst.QPSK,
 		"fast.wav":     burst.QAM64,
 		"balanced.wav": burst.QAM16,
-		"robust.wav":   burst.TiledQPSK,
+		"robust.wav":   burst.QPSK,
 		"capture.wav":  burst.QAM64,
 	} {
 		data, err := os.ReadFile(filepath.Join(dir, name))

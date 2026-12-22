@@ -4,15 +4,32 @@ import (
 	"bytes"
 	"math"
 	"math/rand"
+	"reflect"
 	"testing"
 )
 
-func TestAudio(t *testing.T) {
+func fullFrame(mode Profile) Frame {
 	rng := rand.New(rand.NewSource(27))
-	for mode := QPSK; mode <= QAM64; mode++ {
-		data := make([]byte, mode.Capacity())
-		rng.Read(data)
-		samples, err := Transmit(Frame{Mode: mode, Call: "n0call", Payload: data})
+	f := Frame{Mode: mode, Call: "TEST"}
+	if mode == QPSK {
+		for i := range f.Tiles {
+			f.Tiles[i] = make([]byte, TileCapacity)
+			rng.Read(f.Tiles[i])
+		}
+	} else {
+		f.Payload = make([]byte, mode.Capacity())
+		rng.Read(f.Payload)
+	}
+	return f
+}
+
+func TestAudio(t *testing.T) {
+	rng := rand.New(rand.NewSource(28))
+	for _, mode := range profiles {
+		sent := fullFrame(mode)
+		sent.Call = "n0call"
+		samples, err := Transmit(sent)
+		sent.Call = "N0CALL"
 		if err != nil || len(samples) != 60000 {
 			t.Fatal(err, len(samples))
 		}
@@ -30,7 +47,7 @@ func TestAudio(t *testing.T) {
 				}
 			}
 			out, err := Receive(pcm)
-			if err != nil || out.Mode != mode || out.Call != "N0CALL" || !bytes.Equal(data, out.Payload) {
+			if err != nil || !reflect.DeepEqual(out, sent) {
 				t.Fatal(mode, drift, err)
 			}
 		}
@@ -38,7 +55,12 @@ func TestAudio(t *testing.T) {
 }
 
 func TestReject(t *testing.T) {
-	if _, err := Transmit(Frame{Mode: QPSK, Call: "TEST", Payload: make([]byte, 1298)}); err == nil {
+	for _, mode := range []Profile{1, QPSK} {
+		if _, err := Transmit(Frame{Mode: mode, Call: "TEST", Payload: []byte("image")}); err == nil {
+			t.Fatal("accepted a single payload for profile", mode)
+		}
+	}
+	if _, err := Transmit(Frame{Mode: QAM16, Call: "TEST", Payload: make([]byte, QAM16.Capacity()+1)}); err == nil {
 		t.Fatal("oversized packet")
 	}
 	if _, err := Receive(make([]int16, Samples)); err == nil {
@@ -100,7 +122,7 @@ func TestRecordingLimit(t *testing.T) {
 }
 
 func TestTileLoss(t *testing.T) {
-	sent := Frame{Mode: TiledQPSK, Call: "////////////"}
+	sent := Frame{Mode: QPSK, Call: "////////////"}
 	rng := rand.New(rand.NewSource(8))
 	for i, n := range []int{1, 255, 256, TileCapacity} {
 		sent.Tiles[i] = make([]byte, n)
@@ -148,8 +170,9 @@ func TestTileLoss(t *testing.T) {
 		t.Fatal("transmitted oversized tile")
 	}
 }
+
 func TestTileChecks(t *testing.T) {
-	f := Frame{Mode: TiledQPSK, Call: "TEST/P", Tiles: [4][]byte{{1}, {2}, {3}, {4}}}
+	f := Frame{Mode: QPSK, Call: "TEST/P", Tiles: [4][]byte{{1}, {2}, {3}, {4}}}
 	a, err := f.encode()
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +193,7 @@ func TestTileChecks(t *testing.T) {
 		scores[i] = 1 - 2*float64(v)
 	}
 	var partial Frame
-	if _, err := partial.parse(TiledQPSK, scores); err == nil || partial.Call != "TEST/P" || !bytes.Equal(partial.Tiles[0], []byte{1}) {
+	if _, err := partial.parse(QPSK, scores); err == nil || partial.Call != "TEST/P" || !bytes.Equal(partial.Tiles[0], []byte{1}) {
 		t.Fatal("expected only first tile")
 	}
 	for _, tile := range partial.Tiles[1:] {

@@ -32,7 +32,7 @@ func fit(width, height int, mode string, encode encoder) (picture, error) {
 	maxCRF := 52
 	switch mode {
 	case "robust":
-		profile, target, maxCRF = burst.TiledQPSK, 360, 56
+		profile, target, maxCRF = burst.QPSK, 360, 56
 	case "balanced":
 		profile, target = burst.QAM16, 512
 	case "fast", "":
@@ -41,7 +41,7 @@ func fit(width, height int, mode string, encode encoder) (picture, error) {
 		return picture{}, errors.New("unknown transmit mode")
 	}
 	limit, grid := profile.Capacity(), 1
-	if profile == burst.TiledQPSK {
+	if profile == burst.QPSK {
 		limit, grid = burst.TileCapacity, 2
 	}
 

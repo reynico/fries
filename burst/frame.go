@@ -11,21 +11,23 @@ import (
 	"github.com/reynico/fries/burst/internal/fec"
 )
 
+// Profile values select the on-air marker sequence.
 type Profile int
 
 const (
-	QPSK Profile = 1 + iota
-	QAM16
-	QAM64
-	TiledQPSK
-	header = 32
+	QAM16  Profile = 2
+	QAM64  Profile = 3
+	QPSK   Profile = 4
+	header         = 32
 )
 
+var profiles = [...]Profile{QPSK, QAM16, QAM64}
+
 func (p Profile) Capacity() int {
-	if p == TiledQPSK {
+	if p == QPSK {
 		return 4 * TileCapacity
 	}
-	if p < QPSK || p > QAM64 {
+	if p < QAM16 || p > QAM64 {
 		return 0
 	}
 	return int(p)*fec.Bytes - header
@@ -35,7 +37,7 @@ type Frame struct {
 	Mode    Profile
 	Call    string
 	Payload []byte
-	Tiles   [4][]byte // TiledQPSK, in reading order. Missing tiles are nil.
+	Tiles   [4][]byte // QPSK, in reading order. Missing tiles are nil.
 }
 
 var station = regexp.MustCompile("^[A-Z0-9/]{1,12}$")
@@ -55,12 +57,12 @@ func (f Frame) encode() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if f.Mode == TiledQPSK {
+	if f.Mode == QPSK {
 		return f.encodeTiles(call)
 	}
 	for _, tile := range f.Tiles {
 		if len(tile) != 0 {
-			return nil, errors.New("tiles require tiled QPSK")
+			return nil, errors.New("tiles require QPSK")
 		}
 	}
 	if len(f.Payload) == 0 || len(f.Payload) > f.Mode.Capacity() {
@@ -82,7 +84,7 @@ func (f Frame) encode() ([]byte, error) {
 }
 
 func (partial *Frame) parse(mode Profile, metrics []float64) (Frame, error) {
-	if mode == TiledQPSK {
+	if mode == QPSK {
 		return partial.parseTiles(metrics)
 	}
 	data := make([]byte, 0, int(mode)*fec.Bytes)

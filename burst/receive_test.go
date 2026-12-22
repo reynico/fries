@@ -1,8 +1,8 @@
 package burst
 
 import (
-	"bytes"
 	"math/rand"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -17,8 +17,8 @@ func TestFrameStart(t *testing.T) {
 		t.Fatal("locked on noise")
 	}
 	const hop = Rate / 5
-	for m := QPSK; m <= QAM64; m++ {
-		pcm, err := Transmit(Frame{Mode: m, Call: "TEST", Payload: []byte("scan")})
+	for _, m := range profiles {
+		pcm, err := Transmit(fullFrame(m))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,8 +79,8 @@ func TestScanNoiseBursts(t *testing.T) {
 }
 
 func TestDamagedMarkers(t *testing.T) {
-	data := bytes.Repeat([]byte("voice path"), 110)
-	x, err := Transmit(Frame{Mode: QPSK, Call: "TEST", Payload: data})
+	sent := fullFrame(QPSK)
+	x, err := Transmit(sent)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestDamagedMarkers(t *testing.T) {
 					y = append(y, int16(float64(pcm[j])+(float64(pcm[j+1])-float64(pcm[j]))*(pos-float64(j))))
 				}
 				f, err := Receive(y)
-				if err != nil || !bytes.Equal(f.Payload, data) {
+				if err != nil || !reflect.DeepEqual(f, sent) {
 					t.Fatal(ppm, err)
 				}
 			}
@@ -113,7 +113,10 @@ func TestDamagedMarkers(t *testing.T) {
 }
 
 func TestAcquisitionHints(t *testing.T) {
-	x, _ := Transmit(Frame{Mode: QPSK, Call: "TEST", Payload: []byte("example")})
+	x, err := Transmit(fullFrame(QPSK))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		pcm  []int16
 		want string

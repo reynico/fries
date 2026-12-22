@@ -42,7 +42,7 @@ func unpackCall(n uint64) string {
 
 func (f Frame) encodeTiles(call string) ([]byte, error) {
 	if len(f.Payload) != 0 {
-		return nil, errors.New("tiled QPSK requires separate streams")
+		return nil, errors.New("QPSK requires separate streams")
 	}
 	bits := make([]byte, 0, fec.Bits)
 	id := packCall(call)
@@ -76,7 +76,7 @@ func (partial *Frame) parseTiles(metrics []float64) (Frame, error) {
 			complete = false
 			continue
 		}
-		partial.Mode, partial.Call = TiledQPSK, call
+		partial.Mode, partial.Call = QPSK, call
 		partial.Tiles[i] = d[tileHeader : tileHeader+n]
 	}
 	if !complete {

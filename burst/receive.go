@@ -280,7 +280,7 @@ func Receive(pcm []int16) (Frame, error) {
 	}
 	var best float64
 	var mode Profile
-	for m := QPSK; m <= TiledQPSK; m++ {
+	for _, m := range profiles {
 		var c complex128
 		for i, v := range marker(m) {
 			c += z[training+i] * cmplx.Conj(v)

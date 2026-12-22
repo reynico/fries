@@ -20,6 +20,8 @@ type path struct {
 	dropout                                         int // milliseconds
 }
 
+var modes = [...]burst.Profile{burst.QPSK, burst.QAM16, burst.QAM64}
+
 var suite = []path{
 	{name: "clean"},
 	{name: "noise", snr: 14},
@@ -121,7 +123,7 @@ func trial(mode burst.Profile, seed int64, p path) bool {
 	data := make([]byte, mode.Capacity())
 	rand.New(rand.NewSource(seed)).Read(data)
 	sent := burst.Frame{Mode: mode, Call: "TEST", Payload: data}
-	if mode == burst.TiledQPSK {
+	if mode == burst.QPSK {
 		sent.Payload = nil
 		for i := range sent.Tiles {
 			sent.Tiles[i] = data[i*burst.TileCapacity : (i+1)*burst.TileCapacity]
@@ -232,7 +234,7 @@ func main() {
 			noise = fmt.Sprintf("%g", p.snr)
 		}
 		fmt.Printf("%-12s %7s %8g", p.name, noise, p.sweep)
-		for _, m := range []burst.Profile{burst.TiledQPSK, burst.QAM16, burst.QAM64} {
+		for _, m := range modes {
 			n := 0
 			for i := range *trials {
 				if trial(m, *seed+int64(i), p) {
