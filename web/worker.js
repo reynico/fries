@@ -17,7 +17,7 @@ function canvas(width,height){
  return ctx
 }
 
-async function encode(call,file,codec){
+async function encode(call,mode,file,codec){
  const image=await createImageBitmap(file)
  const [width,height]=fit(image.width,image.height)
  const src=canvas(width,height)
@@ -26,7 +26,7 @@ async function encode(call,file,codec){
   src.drawImage(image,0,0,width,height)
  }finally{image.close()}
  let last
- return fries("encode",call,0,{width,height,encode(w,h,crf){
+ return fries("encode",call,0,{width,height,mode,encode(w,h,crf){
   if(!last||last.width!==w||last.height!==h){
    const ctx=canvas(w,h)
    ctx.drawImage(src.canvas,0,0,w,h)
@@ -61,13 +61,13 @@ async function picture(data){
  return ctx.canvas.convertToBlob()
 }
 
-self.onmessage=async({data:{id,action,call="",rate=0,body}})=>{
+self.onmessage=async({data:{id,action,call="",mode="",rate=0,body}})=>{
  try{
   await ready
   if(body?.size>20*1024*1024)throw Error("Input too large (20 MiB maximum)")
   let out
   if(action==="encode"){
-   out=await encode(call,body,await (av1??=AV1()))
+   out=await encode(call,mode,body,await (av1??=AV1()))
   }else{
    const bytes=body instanceof Blob?await body.arrayBuffer():body?.buffer
    out=fries(action,call,rate,new Uint8Array(bytes))

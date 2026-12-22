@@ -3,8 +3,6 @@ package main
 import (
 	"errors"
 	"syscall/js"
-
-	"github.com/reynico/fries/burst"
 )
 
 func bytesFromJS(v js.Value) []byte {
@@ -19,7 +17,7 @@ func run(action, call string, rate int, data js.Value) (result, error) {
 		return bars(call)
 	case "encode":
 		// The worker keeps the source bitmap and only passes compressed bytes to Go.
-		p, err := fit(data.Get("width").Int(), data.Get("height").Int(), burst.QAM64.Capacity(), func(w, h, crf int) ([]byte, error) {
+		p, err := fit(data.Get("width").Int(), data.Get("height").Int(), data.Get("mode").String(), func(w, h, crf int) ([]byte, error) {
 			b := data.Call("encode", w, h, crf)
 			if b.IsNull() {
 				return nil, errors.New("AV1 encoding failed")

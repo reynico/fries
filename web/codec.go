@@ -40,7 +40,7 @@ func toPNG(ctx context.Context, data []byte, format string, args ...string) ([]b
 	return ffmpeg(ctx, data, format, args...)
 }
 
-func compress(ctx context.Context, input []byte, limit int) (picture, error) {
+func compress(ctx context.Context, input []byte, mode string) (picture, error) {
 	cfg, kind, err := image.DecodeConfig(bytes.NewReader(input))
 	if err != nil || (kind != "png" && kind != "jpeg") || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 24000000/cfg.Height {
 		return picture{}, errors.New("choose a PNG or JPEG up to 24 megapixels")
@@ -59,7 +59,7 @@ func compress(ctx context.Context, input []byte, limit int) (picture, error) {
 		}
 	}
 
-	return fit(cfg.Width, cfg.Height, limit, func(w, h, crf int) ([]byte, error) {
+	return fit(cfg.Width, cfg.Height, mode, func(w, h, crf int) ([]byte, error) {
 		var args []string
 		if w != cfg.Width || h != cfg.Height {
 			args = append(args, "-vf", fmt.Sprintf("scale=%d:%d:flags=lanczos", w, h))

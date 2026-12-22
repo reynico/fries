@@ -35,6 +35,7 @@ func TestWaveRoundTrip(t *testing.T) {
 	if err := png.Encode(&input, img); err != nil {
 		t.Fatal(err)
 	}
+	post(t, "/encode?call="+call+"&mode=unknown", input.Bytes(), 400)
 	wav := post(t, "/encode?call="+call, input.Bytes(), 200)
 	if wav.Body.Len() != 120044 {
 		t.Fatal("unexpected WAV length", wav.Body.Len())

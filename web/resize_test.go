@@ -16,6 +16,29 @@ import (
 	"github.com/reynico/fries/burst"
 )
 
+func TestPhotoModes(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		profile burst.Profile
+		size    string
+	}{
+		{"robust", burst.QPSK, "360 x 270"},
+		{"balanced", burst.QAM16, "512 x 384"},
+		{"fast", burst.QAM64, "640 x 480"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Full-size lossless is too large. CRF 30 fits exactly.
+			limit := tc.profile.Capacity()
+			p, err := fit(640, 480, tc.name, func(w, h, crf int) ([]byte, error) {
+				return make([]byte, limit+30-crf), nil
+			})
+			if err != nil || p.mode != tc.profile || len(p.stream) != limit || p.setting != tc.size+" / CRF 30" {
+				t.Fatal(p.mode, len(p.stream), p.setting, err)
+			}
+		})
+	}
+}
+
 func TestPortraitBudget(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("needs FFmpeg")
@@ -33,7 +56,7 @@ func TestPortraitBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	limit := burst.QAM64.Capacity()
-	p, err := compress(t.Context(), input.Bytes(), limit)
+	p, err := compress(t.Context(), input.Bytes(), "fast")
 	if err != nil {
 		t.Fatal(err)
 	}

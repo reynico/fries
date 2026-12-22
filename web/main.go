@@ -10,8 +10,6 @@ import (
 	"net/http"
 	"strconv"
 	"time"
-
-	"github.com/reynico/fries/burst"
 )
 
 //go:embed index.html
@@ -31,7 +29,7 @@ func process(ctx context.Context, r *http.Request, body []byte) (result, error) 
 	}
 	switch r.URL.Path {
 	case "/encode":
-		p, err := compress(ctx, body, burst.QAM64.Capacity())
+		p, err := compress(ctx, body, q.Get("mode"))
 		if err != nil {
 			return result{}, err
 		}

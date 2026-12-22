@@ -17,13 +17,28 @@ type result struct {
 }
 
 type picture struct {
+	mode    burst.Profile
 	stream  []byte
 	setting string
 }
 
-func fit(width, height, limit int, encode func(w, h, crf int) ([]byte, error)) (picture, error) {
-	// Try lossless RGB first. Limit quantization before reducing the dimensions.
-	const fullSize, maxCRF = 40, 52
+func fit(width, height int, mode string, encode func(w, h, crf int) ([]byte, error)) (picture, error) {
+	const fullSize, maxCRF = 640, 52
+	var profile burst.Profile
+	var target int
+	switch mode {
+	case "robust":
+		profile, target = burst.QPSK, 360
+	case "balanced":
+		profile, target = burst.QAM16, 512
+	case "fast", "":
+		profile, target = burst.QAM64, fullSize
+	default:
+		return picture{}, errors.New("unknown transmit mode")
+	}
+	limit := profile.Capacity()
+
+	// Scale both dimensions by the same fraction of the 640 × 480 canvas.
 	try := func(crf, size int) (picture, error) {
 		w := max(1, (width*size+fullSize/2)/fullSize)
 		h := max(1, (height*size+fullSize/2)/fullSize)
@@ -32,22 +47,24 @@ func fit(width, height, limit int, encode func(w, h, crf int) ([]byte, error)) (
 			setting = fmt.Sprintf("CRF %d", crf)
 		}
 		stream, err := encode(w, h, crf)
-		return picture{stream, fmt.Sprintf("%d x %d / %s", w, h, setting)}, err
+		return picture{profile, stream, fmt.Sprintf("%d x %d / %s", w, h, setting)}, err
 	}
+
+	// Simple images can fit losslessly at full resolution in any mode.
 	best, err := try(0, fullSize)
 	if err != nil || len(best.stream) <= limit {
 		return best, err
 	}
 
 	// Find the largest size that fits, then spend any spare bytes on quality.
-	size := fullSize
+	size := target
 	best, err = try(maxCRF, size)
 	if err != nil {
 		return picture{}, err
 	}
 	if len(best.stream) > limit {
 		size = 0
-		for upper := fullSize; upper-size > 1; {
+		for upper := target; upper-size > 8; {
 			mid := (size + upper) / 2
 			p, err := try(maxCRF, mid)
 			if err != nil {
@@ -81,12 +98,11 @@ func fit(width, height, limit int, encode func(w, h, crf int) ([]byte, error)) (
 }
 
 func transmit(call string, p picture) (result, error) {
-	const mode = burst.QAM64
-	x, err := burst.Transmit(burst.Frame{Mode: mode, Call: call, Payload: p.stream})
+	x, err := burst.Transmit(burst.Frame{Mode: p.mode, Call: call, Payload: p.stream})
 	if err != nil {
 		return result{}, err
 	}
-	info := fmt.Sprintf("%d of %d bytes / %s", len(p.stream), mode.Capacity(), p.setting)
+	info := fmt.Sprintf("%d of %d bytes / %s", len(p.stream), p.mode.Capacity(), p.setting)
 	return result{burst.WAV(x), "audio/wav", info}, nil
 }
 
