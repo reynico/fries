@@ -27,6 +27,7 @@ COPY burst burst
 COPY web web
 COPY build.sh .
 COPY --from=aom /codec/ /codec/
+ARG WORKERS_CI_COMMIT_SHA
 RUN sh build.sh /codec
 
 FROM scratch AS pages
