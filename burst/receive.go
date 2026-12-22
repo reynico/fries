@@ -232,39 +232,6 @@ func equalize(z []complex128) []complex128 {
 	return out
 }
 
-func pilotGains(z []complex128) [groups + 1]complex128 {
-	var h [groups + 1]complex128
-	for i, p := range pilots {
-		h[i] = z[startData+groupLen*i] * cmplx.Conj(p)
-	}
-	h[groups] = z[endData] * cmplx.Conj(ending[0])
-	return h
-}
-
-func track(z, gains []complex128) {
-	mean := func(i int) complex128 {
-		var sum complex128
-		for j := i - 2; j <= i+2; j++ {
-			sum += gains[max(0, min(groups, j))] / 5
-		}
-		return sum
-	}
-	a := mean(0)
-	for i := range groups {
-		b := mean(i + 1)
-		for j := 1; j < groupLen; j++ {
-			gain := a + (b-a)*complex(float64(j)/groupLen, 0)
-			k := startData + i*groupLen + j
-			if cmplx.Abs(gain) < .2 {
-				z[k] = 0
-			} else {
-				z[k] /= gain
-			}
-		}
-		a = b
-	}
-}
-
 // Receive needs only the recorded audio. It identifies the mode on air.
 func Receive(pcm []int16) (Frame, error) {
 	if len(pcm) > maxRecordingSeconds*Rate {
@@ -301,23 +268,21 @@ func Receive(pcm []int16) (Frame, error) {
 			return Frame{}, invalid
 		}
 	}
-	// Keep the short equalizer as the inexpensive first attempt.
-	var partial Frame
-	gains := pilotGains(z)
-	track(z, gains[:])
-	if frame, err := partial.parse(mode, softBits(mode, z, nil)); err == nil {
-		return frame, nil
-	}
 
 	// Both filters use the same corrected samples and known symbols.
+	var gains [groups]complex128
+	for i, p := range pilots {
+		gains[i] = z[startData+groupLen*i] * cmplx.Conj(p)
+	}
+	correctSweep(samples, gains[:])
 	ref := referenceSymbols(mode)
-	correctSweep(samples, gains[:groups])
+	var partial Frame
 	for _, filter := range []struct{ radius, half, block int }{
 		{8, 16, 800},                    // follow changes in gain
 		{48, 30, groups * groupLen / 2}, // handle delayed reflections
 	} {
-		y := equalizePilots(samples, gains[:groups], ref, filter.radius, filter.half, filter.block)
-		if frame, err := partial.parse(mode, softBits(mode, y, pilotWeights(y))); err == nil {
+		y := equalizePilots(samples, gains[:], ref, filter.radius, filter.half, filter.block)
+		if frame, err := partial.parse(mode, softBits(mode, y)); err == nil {
 			return frame, nil
 		}
 	}

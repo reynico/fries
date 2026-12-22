@@ -179,7 +179,7 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile) (Fra
 	}
 
 	z := filterFractional(x, target)
-	metrics := softBits(mode, z, pilotWeights(z))
+	metrics := softBits(mode, z)
 	f, err := partial.parse(mode, metrics)
 	if err == nil {
 		return f, nil
@@ -198,7 +198,7 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile) (Fra
 		target[2*i] = v
 	}
 	z = filterFractional(x, target)
-	return partial.parse(mode, softBits(mode, z, pilotWeights(z)))
+	return partial.parse(mode, softBits(mode, z))
 }
 
 // Fit each half separately and blend over the shared 750 ms.
