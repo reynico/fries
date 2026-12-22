@@ -6,7 +6,7 @@ worker.onmessage=({data})=>{
  const job=pending.get(data.id)
  if(!job)return
  pending.delete(data.id)
- if(data.error)job.reject(Object.assign(Error(data.error),{status:400}))
+ if(data.error)job.reject(Object.assign(Error(data.error),{frameError:true}))
  else job.resolve(data)
 }
 worker.onerror=()=>{

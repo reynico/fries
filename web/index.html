@@ -593,7 +593,7 @@ function scanner(hz,signal,onError){
  }
  async function probe(){
   const from=cursor
-  const result=await radio("scan",{body:windowAt(from,from+2*hop),rate:hz},signal)
+  const result=await radio("scan",{body:windowAt(from,from+2*hop),rate:hz})
   const offset=await result.blob.text()
   if(signal.aborted)return
   cursor+=hop
@@ -612,14 +612,14 @@ function scanner(hz,signal,onError){
   const frame=new Blob([windowAt(Math.max(0,start),start+duration)])
   let valid=false
   try{
-   const out=await radio("decode",{body:frame,rate:hz},signal)
+   const out=await radio("decode",{body:frame,rate:hz})
    if(signal.aborted)return
    valid=true
    displayImage(out)
    remember(out)
    received++
   }catch(e){
-   if(signal.aborted||e.status!==400)throw e
+   if(signal.aborted||!e.frameError)throw e
    missed++
    if(!received)showStatus("rx",e.message,true)
   }
@@ -635,12 +635,7 @@ function scanner(hz,signal,onError){
    if(start!==null && total>=start+duration)await decodeFrame()
    else await probe()
   }catch(e){
-   if(signal.aborted)return
-   if(e.status===429){
-    status("Receiver busy · Retrying…")
-    await new Promise(resolve=>setTimeout(resolve,200))
-    if(!signal.aborted)status(start===null?"Listening…":"Receiving…")
-   }else onError(e.message)
+   if(!signal.aborted)onError(e.message)
   }finally{pending=false}
  }
  listen()
