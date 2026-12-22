@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"image"
 	"image/color"
 	"image/png"
 	"math"
 	"net/http/httptest"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -134,4 +136,62 @@ func TestScan(t *testing.T) {
 			post(t, url, bad, 400)
 		}
 	}
+}
+
+// Coffee by Rachel Michetti (CC0), https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.coffee
+func TestCoffee(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("needs FFmpeg")
+	}
+	src, err := os.ReadFile("testdata/coffee.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := toPNG(t.Context(), src, "png_pipe", "-vf", fitCanvas)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := png.Decode(bytes.NewReader(ref))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Allow a few dB of variation between AV1 encoders.
+	for mode, floor := range map[string]float64{"robust": 22, "balanced": 23, "fast": 25} {
+		t.Run(mode, func(t *testing.T) {
+			wav := post(t, "/encode?call=N0CALL&mode="+mode, src, 200)
+			out := post(t, "/decode", wav.Body.Bytes(), 200)
+			got, err := png.Decode(out.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Bounds() != image.Rect(0, 0, 640, 480) {
+				t.Fatal(got.Bounds())
+			}
+			db := photoPSNR(want, got)
+			t.Logf("%s / %.1f dB PSNR", wav.Header().Get("X-Result"), db)
+			if db < floor {
+				t.Errorf("got %.1f dB, want at least %.1f dB", db, floor)
+			}
+		})
+	}
+}
+
+// Compare RGB values in the centered photo, excluding the black margins.
+func photoPSNR(want, got image.Image) float64 {
+	squaredError := func(a, b uint32) float64 {
+		d := float64(a) - float64(b)
+		return d * d
+	}
+	size := want.Bounds().Size()
+	offset := got.Bounds().Size().Sub(size).Div(2)
+	var sum float64
+	for y := range size.Y {
+		for x := range size.X {
+			r, g, b, _ := want.At(x, y).RGBA()
+			rr, gg, bb, _ := got.At(x+offset.X, y+offset.Y).RGBA()
+			sum += squaredError(r, rr) + squaredError(g, gg) + squaredError(b, bb)
+		}
+	}
+	return 10 * math.Log10(65535*65535*float64(3*size.X*size.Y)/sum)
 }

@@ -5,6 +5,7 @@
 !web/
 !web/*.go
 !web/index.html
+!web/testdata/coffee.png
 !web/*.js
 !experiments/channel/*.go
 !web/codec/*.c
