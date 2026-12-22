@@ -121,6 +121,12 @@ func trial(mode burst.Profile, seed int64, p path) bool {
 	data := make([]byte, mode.Capacity())
 	rand.New(rand.NewSource(seed)).Read(data)
 	sent := burst.Frame{Mode: mode, Call: "TEST", Payload: data}
+	if mode == burst.TiledQPSK {
+		sent.Payload = nil
+		for i := range sent.Tiles {
+			sent.Tiles[i] = data[i*burst.TileCapacity : (i+1)*burst.TileCapacity]
+		}
+	}
 	x, err := burst.Transmit(sent)
 	if err != nil {
 		log.Fatal(err)
@@ -136,7 +142,15 @@ func verify(sent burst.Frame, pcm []int16, p path, seed int64) bool {
 	if received.Call != sent.Call || received.Mode != sent.Mode || !bytes.Equal(received.Payload, sent.Payload) {
 		log.Fatalf("undetected corruption: %s mode %d seed %d", p.name, sent.Mode, seed)
 	}
-	return true
+	complete := true
+	for i, want := range sent.Tiles {
+		if received.Tiles[i] == nil && want != nil {
+			complete = false
+		} else if !bytes.Equal(received.Tiles[i], want) {
+			log.Fatalf("undetected corruption: %s tile %d seed %d", p.name, i, seed)
+		}
+	}
+	return complete
 }
 
 // Write the simulated recording even when the receiver rejects it.
@@ -161,9 +175,13 @@ func replay(r io.Reader, w io.Writer, p path, seed int64) error {
 		return err
 	}
 	if !verify(sent, pcm, p, seed) {
-		return fmt.Errorf("receiver rejected simulated recording")
+		return fmt.Errorf("could not recover the complete image")
 	}
-	fmt.Fprintf(os.Stderr, "%s / %d bytes recovered exactly\n", sent.Call, len(sent.Payload))
+	size := len(sent.Payload)
+	for _, tile := range sent.Tiles {
+		size += len(tile)
+	}
+	fmt.Fprintf(os.Stderr, "%s / %d bytes recovered exactly\n", sent.Call, size)
 	return nil
 }
 
@@ -214,7 +232,7 @@ func main() {
 			noise = fmt.Sprintf("%g", p.snr)
 		}
 		fmt.Printf("%-12s %7s %8g", p.name, noise, p.sweep)
-		for m := burst.QPSK; m <= burst.QAM64; m++ {
+		for _, m := range []burst.Profile{burst.TiledQPSK, burst.QAM16, burst.QAM64} {
 			n := 0
 			for i := range *trials {
 				if trial(m, *seed+int64(i), p) {

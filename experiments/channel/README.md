@@ -1,6 +1,6 @@
 # Channel simulator
 
-Run from the repository root. Each trial sends a full payload through a simulated audio path. A pass requires an exact match for the callsign, modulation and payload.
+Run from the repository root. Each trial sends a full payload through a simulated audio path. A pass requires an exact match for the callsign, modulation and payload. QPSK needs all four tiles to pass.
 
 ```sh
 docker run --rm --network none -v "$PWD:/src:ro" -w /src golang:1.25-alpine \
