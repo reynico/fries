@@ -5,26 +5,13 @@ WORKDIR /src
 COPY web/codec web/codec
 RUN --mount=type=tmpfs,target=/tmp sh web/codec/build.sh /codec
 
-FROM golang:1.25-alpine AS build
-RUN apk add --no-cache ffmpeg
-WORKDIR /src
-ENV CGO_ENABLED=0 GOPROXY=off
-COPY . .
-RUN go test -count=1 ./... && go vet ./... && go build -trimpath -o /fries ./web
-
-FROM alpine:3.24 AS native
-RUN apk add --no-cache ffmpeg
-COPY --from=build /fries /fries
-USER 65532:65532
-EXPOSE 8082
-ENTRYPOINT ["/fries"]
-
 FROM golang:1.25-alpine AS browser
 WORKDIR /src
 ENV CGO_ENABLED=0 GOPROXY=off
 COPY go.mod .
 COPY burst burst
-COPY web web
+COPY picture/*.go picture/
+COPY web/main_js.go web/*.js web/index.html web/
 COPY build.sh .
 COPY --from=aom /codec/ /codec/
 ARG WORKERS_CI_COMMIT_SHA
@@ -42,7 +29,8 @@ RUN apk add --no-cache chromium ffmpeg nodejs && \
 WORKDIR /src
 COPY . .
 COPY --from=pages / /site/
-RUN --network=none go vet ./... && FRIES_SITE=/site go test -count=1 ./...
+RUN --network=none go vet ./... && GOOS=js GOARCH=wasm go vet ./web && \
+    FRIES_SITE=/site go test -count=1 ./...
 
 FROM scratch AS verified
 COPY --from=check /site/ /

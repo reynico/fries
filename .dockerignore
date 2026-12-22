@@ -2,10 +2,12 @@
 !go.mod
 !burst/
 !burst/**/*.go
+!picture/
+!picture/*.go
+!picture/testdata/coffee.png
 !web/
 !web/*.go
 !web/index.html
-!web/testdata/coffee.png
 !web/*.js
 !experiments/channel/*.go
 !web/codec/*.c

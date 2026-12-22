@@ -1,3 +1,5 @@
+//go:build !js
+
 package main
 
 import (
@@ -13,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/reynico/fries/burst"
+	"github.com/reynico/fries/picture"
 )
 
 func TestBrowser(t *testing.T) {
@@ -21,12 +24,19 @@ func TestBrowser(t *testing.T) {
 		t.Skip("use the verified Docker target")
 	}
 	dir := t.TempDir()
-	card, err := bars("N0CALL")
+	card, err := picture.ColorBars("N0CALL")
 	if err != nil {
 		t.Fatal(err)
 	}
-	wav := post(t, "/encode?call=N0CALL", card.data, 200)
-	if err := os.WriteFile(filepath.Join(dir, "native.wav"), wav.Body.Bytes(), 0600); err != nil {
+	sent, err := picture.Encode(t.Context(), card, "N0CALL", burst.QAM64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pcm, err := burst.Transmit(sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "native.wav"), burst.WAV(pcm), 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -62,7 +72,7 @@ func TestBrowser(t *testing.T) {
 		if err != nil || frame.Mode != mode {
 			t.Fatal(name, frame.Mode, err)
 		}
-		out, err := decompress(t.Context(), frame)
+		out, err := picture.Decode(t.Context(), frame)
 		if err != nil {
 			t.Fatal(name, err)
 		}
@@ -71,7 +81,10 @@ func TestBrowser(t *testing.T) {
 			t.Fatal(name, err)
 		}
 		if name == "bars.wav" {
-			want := testCard("N0CALL")
+			want, err := png.Decode(bytes.NewReader(card))
+			if err != nil {
+				t.Fatal(err)
+			}
 			for y := range 480 {
 				for x := range 640 {
 					if color.RGBAModel.Convert(img.At(x, y)) != want.At(x, y) {

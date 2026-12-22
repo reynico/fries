@@ -1,4 +1,4 @@
-package main
+package picture
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 func TestPartialImage(t *testing.T) {
 	// Two valid tiles, a lost one and an undecodable AV1 stream.
 	tiles := [4][]byte{{1}, nil, {0}, {2}}
-	data, err := renderTiles(tiles, func(b []byte) (image.Image, error) {
+	data, err := RenderTiles(tiles, func(b []byte) (image.Image, error) {
 		if b[0] == 0 {
 			return nil, errors.New("bad tile")
 		}
@@ -41,7 +41,7 @@ func TestPartialImage(t *testing.T) {
 	if color.RGBAModel.Convert(img.At(200, 100)) != gray(100) || color.RGBAModel.Convert(img.At(440, 380)) != gray(200) {
 		t.Fatal("wrong tile position")
 	}
-	if _, err := renderTiles([4][]byte{}, nil); err == nil {
+	if _, err := RenderTiles([4][]byte{}, nil); err == nil {
 		t.Fatal("empty image")
 	}
 }

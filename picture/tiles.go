@@ -1,4 +1,4 @@
-package main
+package picture
 
 import (
 	"bytes"
@@ -9,8 +9,9 @@ import (
 	"math"
 )
 
-// All tiles use one scale so any surviving quadrant fixes the aspect ratio.
-func renderTiles(tiles [4][]byte, decode func([]byte) (image.Image, error)) ([]byte, error) {
+// RenderTiles joins the received quadrants into a 640 × 480 PNG.
+// Missing or undecodable quadrants stay black.
+func RenderTiles(tiles [4][]byte, decode func([]byte) (image.Image, error)) ([]byte, error) {
 	var src *image.RGBA
 	for i, b := range tiles {
 		if len(b) == 0 {

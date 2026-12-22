@@ -1,9 +1,13 @@
-package main
+package picture
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"image/draw"
+	"image/png"
+
+	"github.com/reynico/fries/burst"
 )
 
 func gray(v byte) color.RGBA { return color.RGBA{v, v, v, 255} }
@@ -87,4 +91,18 @@ func testCard(call string) *image.RGBA {
 		fill(m, i*40, 416, 40, 64, gray(byte(17*i)))
 	}
 	return m
+}
+
+// ColorBars returns a 640 × 480 PNG labeled with the station callsign.
+func ColorBars(call string) ([]byte, error) {
+	if call == "" {
+		call = "N0CALL"
+	}
+	call, err := burst.NormalizeCallsign(call)
+	if err != nil {
+		return nil, err
+	}
+	var b bytes.Buffer
+	err = png.Encode(&b, testCard(call))
+	return b.Bytes(), err
 }

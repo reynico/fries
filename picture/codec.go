@@ -1,6 +1,6 @@
 //go:build !js
 
-package main
+package picture
 
 import (
 	"bytes"
@@ -10,7 +10,6 @@ import (
 	"image"
 	_ "image/jpeg"
 	"image/png"
-	"log"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -29,9 +28,11 @@ func ffmpeg(ctx context.Context, input []byte, format string, args ...string) ([
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	if err != nil || len(out) == 0 {
-		log.Printf("ffmpeg: %v %.300s", err, msg.String())
-		return nil, errors.New("image codec failed")
+	if err != nil {
+		return nil, fmt.Errorf("ffmpeg: %w %.300s", err, strings.TrimSpace(msg.String()))
+	}
+	if len(out) == 0 {
+		return nil, errors.New("ffmpeg returned no image")
 	}
 	return out, nil
 }
@@ -43,26 +44,27 @@ func toPNG(ctx context.Context, data []byte, format string, args ...string) ([]b
 	return ffmpeg(ctx, data, format, args...)
 }
 
-func compress(ctx context.Context, input []byte, mode string) (picture, error) {
+// Encode prepares a JPEG or PNG for burst.Transmit using local FFmpeg with libaom-av1.
+func Encode(ctx context.Context, input []byte, call string, mode burst.Profile) (burst.Frame, error) {
 	cfg, kind, err := image.DecodeConfig(bytes.NewReader(input))
 	if err != nil || (kind != "png" && kind != "jpeg") || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 24000000/cfg.Height {
-		return picture{}, errors.New("choose a PNG or JPEG up to 24 megapixels")
+		return burst.Frame{}, errors.New("choose a PNG or JPEG up to 24 megapixels")
 	}
 	format := kind + "_pipe"
 	// Resize large phone photos once before trying different AV1 settings.
 	if cfg.Width != 640 || cfg.Height != 480 {
 		input, err = toPNG(ctx, input, format, "-vf", fitCanvas)
 		if err != nil {
-			return picture{}, err
+			return burst.Frame{}, err
 		}
 		format = "png_pipe"
 		cfg, err = png.DecodeConfig(bytes.NewReader(input))
 		if err != nil {
-			return picture{}, err
+			return burst.Frame{}, err
 		}
 	}
 
-	return fit(cfg.Width, cfg.Height, mode, func(w, h int, crop image.Rectangle, crf int) ([]byte, error) {
+	return Fit(cfg.Width, cfg.Height, call, mode, func(w, h int, crop image.Rectangle, crf int) ([]byte, error) {
 		var args, filters []string
 		if w != cfg.Width || h != cfg.Height {
 			filters = append(filters, fmt.Sprintf("scale=%d:%d:flags=lanczos", w, h))
@@ -85,9 +87,10 @@ func compress(ctx context.Context, input []byte, mode string) (picture, error) {
 	})
 }
 
-func decompress(ctx context.Context, f burst.Frame) ([]byte, error) {
+// Decode renders a received frame as a 640 × 480 PNG using local FFmpeg.
+func Decode(ctx context.Context, f burst.Frame) ([]byte, error) {
 	if f.Mode == burst.QPSK {
-		return renderTiles(f.Tiles, func(b []byte) (image.Image, error) {
+		return RenderTiles(f.Tiles, func(b []byte) (image.Image, error) {
 			raw, err := toPNG(ctx, b, "obu")
 			if err != nil {
 				return nil, err
