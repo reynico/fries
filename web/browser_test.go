@@ -11,8 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
-
-	"github.com/reynico/fries/burst"
 )
 
 func TestBrowser(t *testing.T) {
@@ -21,27 +19,14 @@ func TestBrowser(t *testing.T) {
 		t.Skip("use the verified Docker target")
 	}
 	dir := t.TempDir()
-	write := func(name string, data []byte) {
-		t.Helper()
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
 	card, err := bars("N0CALL")
 	if err != nil {
 		t.Fatal(err)
 	}
 	wav := post(t, "/encode?call=N0CALL", card.data, 200)
-	write("native.wav", wav.Body.Bytes())
-	jxl, err := ffmpeg(t.Context(), card.data, "png_pipe", "-c:v", "libjxl", "-distance", "0", "-f", "image2pipe")
-	if err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "native.wav"), wav.Body.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
-	pcm, err := burst.Transmit(burst.Frame{Mode: burst.QPSK, Call: "JXL", Payload: jxl})
-	if err != nil {
-		t.Fatal(err)
-	}
-	write("legacy.wav", burst.WAV(pcm))
 
 	files := http.FileServer(http.Dir(site))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -27,22 +27,20 @@ try{
  await page.context().setOffline(true)
  await page.reload()
  await page.waitForFunction(()=>document.getElementById("original").naturalWidth===640)
- for(const [file,call] of [["native.wav","N0CALL"],["legacy.wav","JXL"]]){
-  await page.setInputFiles("#wav",dir+"/"+file)
-  await received(call)
-  const match=await page.evaluate(async()=>{
-   const img=document.getElementById("received")
-   await img.decode()
-   const pixels=node=>{
-    const ctx=new OffscreenCanvas(640,480).getContext("2d")
-    ctx.drawImage(node,0,0)
-    return ctx.getImageData(0,0,640,480).data
-   }
-   const source=pixels(document.getElementById("original"))
-   return pixels(img).every((v,i)=>v===source[i])
-  })
-  assert.ok(match,file)
- }
+ await page.setInputFiles("#wav",dir+"/native.wav")
+ await received("N0CALL")
+ const match=await page.evaluate(async()=>{
+  const img=document.getElementById("received")
+  await img.decode()
+  const pixels=node=>{
+   const ctx=new OffscreenCanvas(640,480).getContext("2d")
+   ctx.drawImage(node,0,0)
+   return ctx.getImageData(0,0,640,480).data
+  }
+  const source=pixels(document.getElementById("original"))
+  return pixels(img).every((v,i)=>v===source[i])
+ })
+ assert.ok(match,"native color bars")
  await page.click("#run")
  await received("N0CALL")
  await save("#save","bars.wav")

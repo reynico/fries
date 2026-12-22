@@ -65,23 +65,6 @@ func TestWaveRoundTrip(t *testing.T) {
 			}
 		}
 	}
-	// Previously transmitted WAVs can still arrive in any supported format.
-	jxl, err := ffmpeg(t.Context(), input.Bytes(), "png_pipe", "-c:v", "libjxl", "-distance", "0", "-f", "image2pipe")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, payload := range [][]byte{frame.Payload, jxl} {
-		for m := burst.QPSK; m <= burst.QAM64; m++ {
-			pcm, err := burst.Transmit(burst.Frame{Mode: m, Call: "TEST", Payload: payload})
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := post(t, "/decode", burst.WAV(pcm), 200)
-			if got.Header().Get("X-Result") != "TEST" {
-				t.Fatal(got.Header())
-			}
-		}
-	}
 }
 
 func TestExportRejectedInput(t *testing.T) {

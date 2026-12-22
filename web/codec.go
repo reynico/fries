@@ -75,12 +75,7 @@ func compress(ctx context.Context, input []byte, limit int) (picture, error) {
 }
 
 func decompress(ctx context.Context, data []byte) ([]byte, error) {
-	format := "obu"
-	// Older frames used JPEG XL, either a codestream or a container.
-	if bytes.HasPrefix(data, []byte{0xff, 0x0a}) || bytes.HasPrefix(data, []byte("\x00\x00\x00\x0cJXL ")) {
-		format = "jpegxl_pipe"
-	}
-	out, err := toPNG(ctx, data, format)
+	out, err := toPNG(ctx, data, "obu")
 	if err != nil {
 		return nil, err
 	}

@@ -30,7 +30,7 @@ The modem sends 64-QAM at 2,000 baud on a 1,500 Hz carrier. The nominal audio pa
 
 Those symbols carry three [DVB-S2 short frames](https://www.etsi.org/deliver/etsi_en/302300_302399/302307/01.03.01_60/en_302307v010301p.pdf) with BCH and rate-2/3 LDPC coding. Each holds 1,329 bytes. A 32-byte header leaves 3,955 bytes for the AV1 image.
 
-The encoder scales down photos as needed. The receiver preserves the aspect ratio on a 640 × 480 canvas. It also decodes older JPEG XL, QPSK and 16-QAM frames.
+The encoder scales down photos as needed. The receiver preserves the aspect ratio on a 640 × 480 canvas. It also decodes older QPSK and 16-QAM frames.
 
 [Channel simulator](experiments/channel/README.md)
 

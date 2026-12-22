@@ -49,9 +49,3 @@ emcc -O3 -I. "$src" build/libaom.a -o "$out/av1.js" \
     -sMODULARIZE -sEXPORT_NAME=AV1 -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH \
     -sMAXIMUM_MEMORY=128MB -sSTACK_SIZE=2MB -sFILESYSTEM=0
 cat LICENSE PATENTS > "$out/aom-license.txt"
-
-fetch jxl.tgz https://registry.npmjs.org/@jsquash/jxl/-/jxl-1.3.0.tgz \
-    737c6e4749213a46aab1a2b39aed5bc527e06f0390d3a4e337ed006c349a876b
-tar xzf jxl.tgz package/codec/dec/jxl_dec.js package/codec/dec/jxl_dec.wasm package/LICENSE
-cp package/codec/dec/jxl_dec.* "$out/"
-cp package/LICENSE "$out/jxl-license.txt"
