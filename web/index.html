@@ -15,6 +15,9 @@ h1,h2,p{margin:0}
 h1{color:var(--mint);font-size:clamp(30px,4vw,38px);font-style:italic;font-weight:900;letter-spacing:-.035em;line-height:1.1}
 header p{margin-top:4px}
 footer{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);gap:6px 16px;color:var(--dim);font-size:13px}
+#language{display:flex;gap:2px}
+#language button{padding:5px 8px;color:var(--dim);background:transparent}
+#language [aria-pressed=true]{color:var(--mint);background:#243e35}
 footer a{color:var(--mint);text-underline-offset:3px}
 h2{font-size:18px}
 small,output,b{font:13px/1.55 ui-monospace,monospace;color:var(--mint)}
@@ -152,8 +155,13 @@ dialog .row{justify-content:flex-end}
 </main>
 <footer>
 <span><!-- build --></span>
+<div id="language">
+<button lang="en" aria-label="English">EN</button>
+<button lang="es" aria-label="Español">ES</button>
+</div>
 <a href="https://github.com/reynico/fries" target="_blank" rel="noopener noreferrer">github.com/reynico/fries</a>
 </footer>
+<script src="language.js"></script>
 <script src="radio.js"></script>
 <script>
 const el=id=>document.getElementById(id)
@@ -164,8 +172,8 @@ function busy(on){
  caption.inert=on
  if(on)editing(false)
 }
-function showStatus(id,text,error=false){
- el(id).textContent=text
+function showStatus(id,text,error=false,...values){
+ setLabel(el(id),text,...values)
  el(id).classList.toggle("error",error)
 }
 function release(node){
@@ -176,7 +184,7 @@ function clearRx(){
  release(el("received"))
  el("saveImage").hidden=true
  loopback=false
- el("origin").textContent=""
+ setLabel(el("origin"),"")
  showStatus("rx","")
 }
 function reset(){
@@ -201,7 +209,7 @@ async function updateBars(){
   const {blob}=await request
   if(request!==card||photo)return
   release(preview)
-  preview.alt="Color bars"
+  setLabel(preview.attributes.alt,"Color bars")
   preview.src=URL.createObjectURL(blob)
  }catch(e){if(request===card&&!photo)showStatus("tx",e.message,true)}
 }
@@ -241,7 +249,7 @@ async function openPhoto(file){
   height=Math.max(1,Math.round(image.naturalHeight*scale))
   photo=file
   preview.src=url
-  preview.alt=file.name
+  setLabel(preview.attributes.alt,"%s",file.name)
   el("bars").hidden=false
  }catch{
   URL.revokeObjectURL(url)
@@ -313,7 +321,7 @@ function editing(on){
  editor.hidden=!on
  el("tools").hidden=on
  caption.classList.toggle("selected",on)
- el("addText").textContent=caption.hidden?"Add text":"Edit text"
+ setLabel(el("addText"),caption.hidden?"Add text":"Edit text")
 }
 el("addText").onclick=()=>{
  if(caption.hidden){
@@ -395,7 +403,7 @@ function displayImage(out){
  el("received").src=URL.createObjectURL(out.blob)
  el("saveImage").href=el("received").src
  el("saveImage").hidden=false
- showStatus("rx","Image received from "+out.info)
+ showStatus("rx","Image received from %s",false,out.info)
 }
 const gallery=el("gallery"), viewer=el("viewer")
 el("closeViewer").onclick=()=>viewer.close()
@@ -412,7 +420,7 @@ function addImage({call,stamp,blob}){
  time.textContent=stamp.slice(0,19).replace("T"," ")+" UTC"
  item.append(img,call,time)
  item.onclick=()=>{
-  el("viewerTitle").textContent="Image received from "+call
+  setLabel(el("viewerTitle"),"Image received from %s",call)
   el("viewerTime").textContent=time.textContent
   el("viewed").src=el("downloadImage").href=img.src
   el("downloadImage").download=call.replaceAll("/","-")+"-"+stamp.slice(0,19).replaceAll(":","-")+".png"
@@ -423,7 +431,7 @@ function addImage({call,stamp,blob}){
 }
 
 function storageWarning(message){
- el("storageWarning").textContent=message
+ setLabel(el("storageWarning"),message)
  el("storageWarning").hidden=false
 }
 
@@ -457,7 +465,7 @@ async function remember(out){
 }
 
 el("clearHistory").onclick=async()=>{
- if(!confirm("Remove all received images from this browser?"))return
+ if(!confirm(translate("Remove all received images from this browser?")))return
  const db=await library
  const items=Array.from(gallery.children)
  function clear(){
@@ -482,7 +490,7 @@ async function receive(generated=false){
  busy(true)
  clearRx()
  loopback=generated
- el("origin").textContent=audio.name||""
+ setLabel(el("origin"),"%s",audio.name||"")
  showStatus("rx","Decoding…")
  try{
   const out=await radio("decode",{body:audio,rate})
@@ -532,8 +540,8 @@ function inputMeter(){
   bar.style.setProperty("--level",position(value))
   bar.style.setProperty("--peak",position(peak))
   bar.setAttribute("aria-valuenow",Math.max(-60,db(value)).toFixed(1))
-  el("current").textContent=done?"Recording complete":"Input "+label(value)
-  el("peak").textContent="Peak "+label(peak)
+  setLabel(el("current"),done?"Recording complete":"Input %s",label(value))
+  setLabel(el("peak"),"Peak %s",label(peak))
   el("peak").classList.toggle("error",peak>=0.99)
  }
  el("levels").hidden=false
@@ -567,8 +575,8 @@ function scanner(hz,signal,onError){
  const progress=el("progress")
  let total=0,cursor=0,start=null,pending=false,received=0,missed=0
  function status(message){
-  el("scanState").textContent=message
-  el("counts").textContent=received+" received · "+missed+" missed"
+  setLabel(el("scanState"),message)
+  setLabel(el("counts"),"%s received · %s missed",received,missed)
  }
  function windowAt(from,to){
   const chunk=new Float32Array(to-from)
@@ -663,7 +671,7 @@ async function openInput(scanning){
  busy(true);el("player").pause()
  el("levels").hidden=true
  const button=el(scanning?"scan":"record")
- const label=button.textContent
+ const label=scanning?"Continual mode":"Record input"
  const controller=new AbortController()
  let ctx,stream,timer,node,loading,meter,feed
  const cleanup=()=>{
@@ -678,7 +686,7 @@ async function openInput(scanning){
   stream?.getTracks().forEach(t=>{t.onended=null;t.stop()})
   ctx?.close()
   clearTimeout(loading)
-  button.textContent=label
+  setLabel(button,label)
   button.classList.remove("active")
   el("scanInfo").hidden=true
  }
@@ -712,7 +720,7 @@ async function openInput(scanning){
   el("export").hidden=true
   meter=inputMeter()
   button.disabled=false
-  button.textContent=scanning?"Stop listening":"Stop and decode"
+  setLabel(button,scanning?"Stop listening":"Stop and decode")
   button.classList.add("active")
   stopRecording=()=>{
    stopRecording=null
@@ -720,7 +728,7 @@ async function openInput(scanning){
    if(scanning){
     el("export").hidden=!audio
     if(!audio)showStatus("rx","Listening stopped")
-    el("origin").textContent=el("counts").textContent
+    setLabel(el("origin"),...labels.get(el("counts")))
     busy(false)
     return
    }

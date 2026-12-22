@@ -10,7 +10,7 @@ else
 fi
 GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o dist/fries.wasm ./web
 cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/index.html web/capture.js \
-    web/radio.js web/worker.js web/offline.js dist/
+    web/language.js web/radio.js web/worker.js web/offline.js dist/
 cd dist
 commit=${WORKERS_CI_COMMIT_SHA:-$(git rev-parse HEAD 2>/dev/null || true)}
 if [ -n "$commit" ]; then

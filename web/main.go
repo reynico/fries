@@ -18,6 +18,9 @@ var page []byte
 //go:embed capture.js
 var capture []byte
 
+//go:embed language.js
+var language []byte
+
 //go:embed native.js
 var native []byte
 
@@ -57,6 +60,10 @@ func handler() http.Handler {
 	mux.HandleFunc("GET /radio.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript")
 		w.Write(native)
+	})
+	mux.HandleFunc("GET /language.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript")
+		w.Write(language)
 	})
 	mux.HandleFunc("GET /capture.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript")

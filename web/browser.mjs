@@ -8,7 +8,7 @@ const browser=await chromium.launch({
  args:["--no-sandbox","--disable-dev-shm-usage","--use-fake-device-for-media-stream",
        "--use-fake-ui-for-media-stream","--use-file-for-fake-audio-capture="+dir+"/native.wav"]
 })
-const page=await browser.newPage()
+const page=await browser.newPage({locale:"es-AR"})
 page.on("pageerror",console.error)
 page.setDefaultTimeout(20000)
 
@@ -24,9 +24,13 @@ async function save(id,name){
 
 try{
  await page.goto(url)
+ assert.equal(await page.getAttribute("html","lang"),"es")
+ assert.equal(await page.textContent("#upload"),"Abrir foto")
+ await page.click("#language button[lang=en]")
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
  await page.context().setOffline(true)
  await page.reload()
+ assert.equal(await page.getAttribute("html","lang"),"en")
  await page.waitForFunction(()=>document.getElementById("original").naturalWidth===640)
  assert.equal(await page.inputValue("#mode"),"fast")
  await page.setInputFiles("#wav",dir+"/native.wav")
@@ -96,6 +100,12 @@ try{
   return n
  })
  assert.ok(white>500)
+ const wav=await page.getAttribute("#save","href")
+ await page.click("#language button[lang=es]")
+ assert.equal(await page.textContent("#rx"),"Imagen recibida de N0CALL")
+ assert.equal(await page.inputValue("#text"),"CQ CQ TEST")
+ assert.equal(await page.getAttribute("#save","href"),wav)
+ await page.click("#language button[lang=en]")
  await page.click("#caption")
  await page.keyboard.press("Backspace")
  assert.ok(await page.isHidden("#caption"))
@@ -130,6 +140,7 @@ try{
  assert.match(await page.textContent("#rx"),/received from N0CALL/)
  await save("#export","capture.wav")
  await page.reload()
+ assert.equal(await page.getAttribute("html","lang"),"en")
  await page.waitForSelector("#gallery button")
 }finally{
  await browser.close()
