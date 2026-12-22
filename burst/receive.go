@@ -324,6 +324,9 @@ func Receive(pcm []int16) (Frame, error) {
 		if f, err := partial.decodeFractional(x[start:], ref, mode); err == nil {
 			return f, nil
 		}
+		if mode == QAM64 {
+			return decodePadded(x[start:])
+		}
 	}
 	if partial.Call != "" {
 		return partial, nil

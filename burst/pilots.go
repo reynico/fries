@@ -96,14 +96,20 @@ func equalizePilots(raw, gains, ref []complex128, radius, length, block int) []c
 			x[i] = 0
 		}
 	}
+	return filterBlocks(x, ref, length, block, 1, .01)
+}
+
+// Crossfade adjacent inverse filters at one or two samples per symbol.
+func filterBlocks(x, ref []complex128, length, block, stride int, ridge float64) []complex128 {
 	out := make([]complex128, count)
-	prev := fitFilter(x, ref, 0, startData+block, length, .01)
+	fit := func(k int) []complex128 { return fitFilter(x, ref, (k-block)*stride, (k+block)*stride, length, ridge) }
+	prev := fit(startData)
 	for k := startData; k < endData; k += block {
-		next := fitFilter(x, ref, k, k+2*block, length, .01)
+		next := fit(k + block)
 		for i := k; i < min(k+block, endData); i++ {
 			u := complex(float64(i-k)/float64(block), 0)
 			for j := range prev {
-				out[i] += x[i+j-length] * (prev[j] + u*(next[j]-prev[j]))
+				out[i] += x[i*stride+j-length] * (prev[j] + u*(next[j]-prev[j]))
 			}
 		}
 		prev = next
@@ -131,9 +137,8 @@ func pilotWeights(z []complex128) []float64 {
 
 // A voice path can smear a symbol across adjacent sampling instants. Keep
 // two samples per symbol and learn the timing and the inverse filter together.
-func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile) (Frame, error) {
+func fractionalSamples(raw []complex128, radius int) []complex128 {
 	const stride = step / 2
-	const radius = 300 // 75 ms on either side
 	x := make([]complex128, 2*count)
 	energy := make([]float64, len(x)+1)
 	for i := range x {
@@ -144,7 +149,11 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile) (Fra
 		lo, hi := max(0, i-radius), min(len(x), i+radius)
 		x[i] /= complex(math.Sqrt((1+energy[hi]-energy[lo])/float64(hi-lo)), 0)
 	}
+	return x
+}
 
+func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile) (Frame, error) {
+	x := fractionalSamples(raw, 300) // 75 ms on either side
 	// Remove slow phase drift between the outer thirds of the frame.
 	target := make([]complex128, len(x))
 	for i, v := range ref {

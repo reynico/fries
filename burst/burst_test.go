@@ -194,3 +194,40 @@ func TestQuietMarker(t *testing.T) {
 		t.Fatal("lost quiet marker", err)
 	}
 }
+
+func TestMovingSource(t *testing.T) {
+	// Vary propagation delay by 3.5 samples and level by 8 dB every two seconds.
+	payload := make([]byte, 720)
+	rand.New(rand.NewSource(19)).Read(payload)
+	x, err := Transmit(Frame{Mode: QAM64, Call: "TEST/P", Payload: payload})
+	if err != nil {
+		t.Fatal(err)
+	}
+	y := make([]int16, len(x))
+	for i := range y {
+		s := math.Sin(math.Pi * float64(i) / Rate)
+		pos := float64(i) - 3.5*s
+		k := int(pos)
+		if k < 0 || k+1 >= len(x) {
+			continue
+		}
+		v := float64(x[k]) + (float64(x[k+1])-float64(x[k]))*(pos-float64(k))
+		y[i] = int16(v * math.Pow(10, -.2*(1+s)))
+	}
+	got, err := Receive(y)
+	if err != nil || got.Mode != QAM64 || got.Call != "TEST/P" || !bytes.Equal(got.Payload, payload) {
+		t.Fatal("lost moving source", err)
+	}
+}
+
+func TestPaddingLimit(t *testing.T) {
+	// Even if all trailing bytes are zero, a longer declared payload
+	// cannot be accepted by the single-codeword fallback.
+	x, err := Transmit(Frame{Mode: QAM64, Call: "TEST", Payload: make([]byte, QAM64.Capacity())})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodePadded(downconvert(x)[leader:]); err == nil {
+		t.Fatal("accepted a payload beyond the padding estimate")
+	}
+}

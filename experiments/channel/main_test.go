@@ -50,7 +50,8 @@ func TestNoisyFade(t *testing.T) {
 }
 
 func TestReplay(t *testing.T) {
-	x, err := burst.Transmit(burst.Frame{Mode: burst.QAM64, Call: "TEST", Payload: []byte("recording")})
+	// Use the full payload so padding cannot repair the dropout below.
+	x, err := burst.Transmit(burst.Frame{Mode: burst.QAM64, Call: "TEST", Payload: bytes.Repeat([]byte{0x53}, burst.QAM64.Capacity())})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,8 @@ import (
 )
 
 const (
+	whiteningSeed = 0x1234
+
 	Rate       = 12000
 	Samples    = 5 * Rate
 	step       = 6 // 2000 symbols/s
@@ -95,7 +97,7 @@ func referenceSymbols(mode Profile) []complex128 {
 
 func symbols(m Profile, bits []byte) []complex128 {
 	order := bitOrder[m]
-	rand := sequence(0x1234)
+	rand := sequence(whiteningSeed)
 	pos := 0
 	axis := func() float64 {
 		g := 0
@@ -143,19 +145,40 @@ func Transmit(f Frame) ([]int16, error) {
 
 // Max-log soft decisions: distances to the nearest level carrying each bit.
 func softBits(m Profile, z []complex128, weights []float64) []float64 {
+	return demap(m, z, weights, nil)
+}
+
+func demap(m Profile, z []complex128, weights []float64, padding []paddedAxis) []float64 {
 	order := bitOrder[m]
 	out := make([]float64, len(order))
-	rand := sequence(0x1234)
+	rand := sequence(whiteningSeed)
 	pos := 0
 	axis := func(v, weight float64) {
+		var a paddedAxis
+		if padding != nil {
+			a = padding[pos/m.bitsPerAxis()]
+		} else {
+			for range m.bitsPerAxis() {
+				a.white = 2*a.white + (rand.next() & 1)
+			}
+		}
 		for j := m.bitsPerAxis() - 1; j >= 0; j-- {
+			if a.zeros&(1<<j) != 0 {
+				out[order[pos]] = 100
+				pos++
+				continue
+			}
 			best := [2]float64{100, 100}
 			for i := 0; i < 1<<m.bitsPerAxis(); i++ {
-				b := ((i ^ (i >> 1)) >> j) & 1
+				label := i ^ (i >> 1) ^ a.white
+				if label&a.zeros != 0 {
+					continue
+				}
+				b := (label >> j) & 1
 				d := v - m.axis(i)
 				best[b] = min(best[b], d*d)
 			}
-			out[order[pos]] = weight * (best[1] - best[0]) * float64(1-2*(rand.next()&1))
+			out[order[pos]] = weight * (best[1] - best[0])
 			pos++
 		}
 	}
