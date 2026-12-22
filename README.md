@@ -8,7 +8,7 @@ Color images over radio in five seconds or less.
 docker compose up --build
 ```
 
-Open [localhost:8084](http://localhost:8084). Once built, the app runs offline.
+Open [localhost:8084](http://localhost:8084). The Go modem and image codecs run in your browser. Photos and audio stay on your device. Once the browser caches the app, you can reopen it offline.
 
 ## Send
 
@@ -33,3 +33,15 @@ Those symbols carry three [DVB-S2 short frames](https://www.etsi.org/deliver/ets
 The encoder scales down photos as needed. The receiver preserves the aspect ratio on a 640 × 480 canvas. It also decodes older JPEG XL, QPSK and 16-QAM frames.
 
 [Channel simulator](experiments/channel/README.md)
+
+## Cloudflare Pages
+
+Build the site and test WAV exchange between offline Chromium and the native Go and FFmpeg app.
+
+```sh
+docker build --target verified --output type=local,dest=dist .
+```
+
+Upload `dist/` to a [Direct Upload project](https://developers.cloudflare.com/pages/get-started/direct-upload/) with `main` as its production branch.
+
+For automatic deployment, set two GitHub Actions secrets, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Give the token [Pages Edit access](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/). Set the repository variable `CLOUDFLARE_PAGES_PROJECT` to your project name. The workflow deploys after tests pass on `main`.
