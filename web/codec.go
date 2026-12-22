@@ -13,6 +13,8 @@ import (
 	"log"
 	"os/exec"
 	"strconv"
+
+	"github.com/reynico/fries/burst"
 )
 
 func ffmpeg(ctx context.Context, input []byte, format string, args ...string) ([]byte, error) {
@@ -74,8 +76,17 @@ func compress(ctx context.Context, input []byte, mode string) (picture, error) {
 	})
 }
 
-func decompress(ctx context.Context, data []byte) ([]byte, error) {
-	out, err := toPNG(ctx, data, "obu")
+func decompress(ctx context.Context, f burst.Frame) ([]byte, error) {
+	if f.Mode == burst.TiledQPSK {
+		return renderTiles(f.Tiles, func(b []byte) (image.Image, error) {
+			raw, err := toPNG(ctx, b, "obu")
+			if err != nil {
+				return nil, err
+			}
+			return png.Decode(bytes.NewReader(raw))
+		})
+	}
+	out, err := toPNG(ctx, f.Payload, "obu")
 	if err != nil {
 		return nil, err
 	}

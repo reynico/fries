@@ -71,7 +71,7 @@ func TestPortraitBudget(t *testing.T) {
 	if !strings.HasPrefix(p.setting, fmt.Sprintf("%d x %d / ", cfg.Width, cfg.Height)) {
 		t.Fatal("wrong encoded size", p.setting)
 	}
-	decoded, err := decompress(t.Context(), p.stream)
+	decoded, err := decompress(t.Context(), burst.Frame{Mode: p.mode, Payload: p.stream})
 	if err != nil {
 		t.Fatal(err)
 	}

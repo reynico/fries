@@ -43,7 +43,7 @@ func process(ctx context.Context, r *http.Request, body []byte) (result, error) 
 		if err != nil {
 			return result{}, err
 		}
-		png, err := decompress(ctx, f.Payload)
+		png, err := decompress(ctx, f)
 		return result{png, "image/png", f.Call}, err
 	}
 }

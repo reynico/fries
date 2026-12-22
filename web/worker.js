@@ -42,13 +42,18 @@ async function encode(call,mode,file,codec){
  }})
 }
 
-async function picture(data){
- const codec=await (av1??=AV1())
+function decode(codec,data){
  codec.HEAPU8.set(data,codec._obu())
  const size=codec._decode(data.length)
- if(!size)throw Error("Invalid AV1 image")
+ if(!size)return null
  const width=size>>>16,height=size&65535
- const pixels=new ImageData(new Uint8ClampedArray(codec.HEAPU8.buffer,codec._rgba(),width*height*4),width,height)
+ return new ImageData(new Uint8ClampedArray(codec.HEAPU8.buffer,codec._rgba(),width*height*4),width,height)
+}
+
+async function picture(data){
+ const pixels=decode(await av1,data)
+ if(!pixels)throw Error("Invalid AV1 image")
+ const {width,height}=pixels
  const ctx=canvas(640,480)
  if(width===640&&height===480){
   ctx.putImageData(pixels,0,0)
@@ -70,10 +75,14 @@ self.onmessage=async({data:{id,action,call="",mode="",rate=0,body}})=>{
    out=await encode(call,mode,body,await (av1??=AV1()))
   }else{
    const bytes=body instanceof Blob?await body.arrayBuffer():body?.buffer
-   out=fries(action,call,rate,new Uint8Array(bytes))
+   const input=new Uint8Array(bytes)
+   if(action==="decode"){
+    const codec=await (av1??=AV1())
+    out=fries(action,call,rate,{bytes:input,decode:b=>decode(codec,b)})
+   }else out=fries(action,call,rate,input)
   }
   if(out.error)throw Error(out.error)
-  const blob=action==="decode"?await picture(out.data):new Blob([out.data],{type:out.mime})
+  const blob=action==="decode"&&!out.mime?await picture(out.data):new Blob([out.data],{type:out.mime})
   postMessage({id,blob,info:out.info})
  }catch(e){
   postMessage({id,error:e.message})

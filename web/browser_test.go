@@ -62,7 +62,7 @@ func TestBrowser(t *testing.T) {
 		if err != nil || frame.Mode != mode {
 			t.Fatal(name, frame.Mode, err)
 		}
-		out, err := decompress(t.Context(), frame.Payload)
+		out, err := decompress(t.Context(), frame)
 		if err != nil {
 			t.Fatal(name, err)
 		}

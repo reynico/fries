@@ -2,13 +2,22 @@ package main
 
 import (
 	"errors"
+	"image"
 	"syscall/js"
+
+	"github.com/reynico/fries/burst"
 )
 
 func bytesFromJS(v js.Value) []byte {
 	b := make([]byte, v.Length())
 	js.CopyBytesToGo(b, v)
 	return b
+}
+
+func bytesToJS(b []byte) js.Value {
+	data := js.Global().Get("Uint8Array").New(len(b))
+	js.CopyBytesToJS(data, b)
+	return data
 }
 
 func run(action, call string, rate int, data js.Value) (result, error) {
@@ -33,8 +42,19 @@ func run(action, call string, rate int, data js.Value) (result, error) {
 	case "capture":
 		return captureWAV(bytesFromJS(data), rate)
 	case "decode":
-		f, err := receive(bytesFromJS(data), rate)
-		return result{data: f.Payload, info: f.Call}, err
+		f, err := receive(bytesFromJS(data.Get("bytes")), rate)
+		if err != nil || f.Mode != burst.TiledQPSK {
+			return result{data: f.Payload, info: f.Call}, err
+		}
+		png, err := renderTiles(f.Tiles, func(b []byte) (image.Image, error) {
+			img := data.Call("decode", bytesToJS(b))
+			if img.IsNull() {
+				return nil, errors.New("invalid AV1 tile")
+			}
+			w, h := img.Get("width").Int(), img.Get("height").Int()
+			return &image.RGBA{Pix: bytesFromJS(img.Get("data")), Stride: w * 4, Rect: image.Rect(0, 0, w, h)}, nil
+		})
+		return result{png, "image/png", f.Call}, err
 	}
 	return result{}, errors.New("unknown radio operation")
 }
@@ -45,8 +65,7 @@ func main() {
 		if err != nil {
 			return map[string]any{"error": err.Error()}
 		}
-		data := js.Global().Get("Uint8Array").New(len(out.data))
-		js.CopyBytesToJS(data, out.data)
+		data := bytesToJS(out.data)
 		return map[string]any{"data": data, "mime": out.mime, "info": out.info}
 	}))
 	select {}
