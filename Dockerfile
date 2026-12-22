@@ -1,3 +1,29 @@
+FROM debian:trixie-slim AS aom
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates cmake emscripten make perl wget && rm -rf /var/lib/apt/lists/*
+WORKDIR /aom
+RUN wget -qO src.tgz https://storage.googleapis.com/aom-releases/libaom-3.15.3.tar.gz && \
+    echo "12c01dc731ed7b5a999e28120b45bf58a002ba3435a4ba2cfbc1e084a27c9c04  src.tgz" | sha256sum -c - && \
+    tar xzf src.tgz --strip-components=1
+RUN emcmake cmake -B build -DCMAKE_BUILD_TYPE=Release -DAOM_TARGET_CPU=generic \
+    -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_EXAMPLES=0 -DENABLE_TOOLS=0 \
+    -DCONFIG_MULTITHREAD=0 -DCONFIG_WEBM_IO=0 -DCONFIG_LIBYUV=0 \
+    -DCONFIG_SIZE_LIMIT=1 -DDECODE_WIDTH_LIMIT=640 -DDECODE_HEIGHT_LIMIT=480 && \
+    cmake --build build --target aom -j4
+COPY web/codec/av1.c .
+RUN mkdir /codec && emcc -O3 -I. av1.c build/libaom.a -o /codec/av1.js \
+    -sMODULARIZE -sEXPORT_NAME=AV1 -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH \
+    -sMAXIMUM_MEMORY=128MB -sSTACK_SIZE=2MB -sFILESYSTEM=0 && \
+    cat LICENSE PATENTS > /codec/aom-license.txt
+
+FROM alpine:3.24 AS codecs
+WORKDIR /codec
+RUN wget -qO /tmp/jxl.tgz https://registry.npmjs.org/@jsquash/jxl/-/jxl-1.3.0.tgz && \
+    echo "737c6e4749213a46aab1a2b39aed5bc527e06f0390d3a4e337ed006c349a876b  /tmp/jxl.tgz" | sha256sum -c - && \
+    tar xzf /tmp/jxl.tgz -C /tmp package/codec/dec/jxl_dec.js package/codec/dec/jxl_dec.wasm package/LICENSE && \
+    cp /tmp/package/codec/dec/jxl_dec.* . && cp /tmp/package/LICENSE jxl-license.txt
+COPY --from=aom /codec/ ./
+
 FROM golang:1.25-alpine AS build
 RUN apk add --no-cache ffmpeg
 WORKDIR /src

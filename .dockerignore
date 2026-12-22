@@ -7,3 +7,4 @@
 !web/index.html
 !web/capture.js
 !experiments/channel/*.go
+!web/codec/*.c
