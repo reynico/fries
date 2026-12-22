@@ -47,12 +47,40 @@ try{
   return pixels(img).every((v,i)=>v===source[i])
  })
  assert.ok(match,"native color bars")
+
+ // Check microphone timing and export directly against the offline worker.
+ const native=await readFile(dir+"/native.wav")
+ const samples=Array.from(new Int16Array(native.buffer,native.byteOffset+44,6000))
+ for(const rate of [44100,48000]){
+  const result=await page.evaluate(async({samples,rate})=>{
+   const body=new Float32Array(rate*2/5)
+   const scan=async()=>(await radio("scan",{body,rate})).blob.text()
+   const idle=await scan()
+   for(let i=0;i<body.length;i++)body[i]=samples[1200+Math.floor(i*12000/rate)]/32768
+   const start=Number(await scan())
+   const wav=await radio("capture",{body,rate})
+   const pcm=new Int16Array(await wav.blob.arrayBuffer(),44)
+   const rejected=await Promise.allSettled([
+    radio("decode",{body,rate}),
+    radio("capture",{body,rate:0}),
+    radio("scan",{body:new Uint8Array(7),rate}),
+    radio("scan",{body:new Float32Array(rate+1),rate})
+   ])
+   return {idle,start,length:pcm.length,first:pcm[0],rejected:rejected.every(r=>r.status==="rejected")}
+  },{samples,rate})
+  assert.equal(result.idle,"")
+  assert.ok(Math.abs(result.start+rate/10)<=8)
+  assert.equal(result.length,4800)
+  assert.equal(result.first,Math.trunc(samples[1200]*32767/32768))
+  assert.ok(result.rejected)
+ }
+
  await page.selectOption("#mode","robust")
  await page.click("#run")
  await received("N0CALL")
  await save("#save","bars.wav")
 
- // Mute the second 1.125 s slot in the browser's own 12 kHz WAV.
+ // Mute the second 1.125 s slot in the generated 12 kHz WAV.
  const damaged=await readFile(dir+"/bars.wav")
  const start=44+2*(5400+13500)
  damaged.fill(0,start,start+2*13500)
