@@ -23,3 +23,7 @@ function radio(action,options={}){
   pending.set(id,{resolve,reject})
  })
 }
+
+if("serviceWorker" in navigator){
+ navigator.serviceWorker.register("offline.js").catch(e=>console.warn("Offline cache unavailable",e))
+}

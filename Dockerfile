@@ -47,9 +47,13 @@ COPY web web
 RUN GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o /site/fries.wasm ./web && \
     cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/index.html web/capture.js web/radio.js web/worker.js /site/
 
+COPY --from=codecs /codec/ /site/
+WORKDIR /site
+COPY web/offline.js .
+RUN version=$(sha256sum * | sha256sum | cut -c1-16) && sed -i "s/BUILD_HASH/$version/" offline.js
+
 FROM scratch AS pages
 COPY --from=browser /site/ /
-COPY --from=codecs /codec/ /
 
 FROM busybox:1.37
 COPY --from=pages / /www/
