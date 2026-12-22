@@ -66,6 +66,41 @@ try{
  })
  assert.deepEqual(missing,[false,true,false,false])
 
+ // A moved caption should survive the WAV and disappear when removed.
+ await page.selectOption("#mode","fast")
+ await page.click("#addText")
+ await page.fill("#text","CQ CQ TEST")
+ const box=await page.locator("#caption").boundingBox()
+ const handle=await page.locator("#resize").boundingBox()
+ await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2)
+ await page.mouse.down()
+ await page.mouse.move(handle.x+45,handle.y+20)
+ await page.mouse.up()
+ assert.ok((await page.locator("#caption").boundingBox()).width>box.width)
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
+ await page.mouse.down()
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2+80)
+ await page.mouse.up()
+ await page.click("#done")
+ await page.click("#run")
+ await received("N0CALL")
+ const white=await page.evaluate(async()=>{
+  const img=document.getElementById("received")
+  await img.decode()
+  const ctx=new OffscreenCanvas(640,480).getContext("2d")
+  ctx.drawImage(img,0,0)
+  // The upper color bars have no white pixels of their own.
+  const data=ctx.getImageData(0,150,640,80).data
+  let n=0
+  for(let i=0;i<data.length;i+=4)if(Math.min(data[i],data[i+1],data[i+2])>220)n++
+  return n
+ })
+ assert.ok(white>500)
+ await page.click("#caption")
+ await page.keyboard.press("Backspace")
+ assert.ok(await page.isHidden("#caption"))
+ assert.ok(await page.isHidden("#save"))
+
  // A noisy portrait forces the encoder to trade resolution for file size.
  await page.evaluate(async()=>{
   const canvas=new OffscreenCanvas(500,800),ctx=canvas.getContext("2d")

@@ -33,6 +33,20 @@ button:disabled{opacity:.5;cursor:default}
 main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 article{min-width:0;container-type:inline-size;border:1px solid var(--line);background:#192123;border-radius:12px;padding:17px;display:flex;flex-direction:column;gap:15px}
 figure{margin:0;position:relative;display:grid;place-items:center;aspect-ratio:4/3;background:radial-gradient(#314043 1px,transparent 1px) 0 0/15px 15px #0d1213;border-radius:5px;overflow:hidden}
+.tx-tools{gap:6px}
+.tx-tools button{padding-inline:10px;white-space:nowrap}
+#text{width:16ch;min-width:0;font-size:16px}
+#removeText{font-size:21px;padding-block:0;min-height:45px}
+#done{color:var(--mint)}
+#caption{position:absolute;touch-action:none;cursor:move;user-select:none}
+#caption canvas{display:block;width:100%}
+#caption.selected,#caption:focus-visible{outline:1px solid var(--mint);box-shadow:0 0 0 2px #102a21aa}
+#resize{display:none;position:absolute;bottom:-14px;right:-14px;width:28px;height:28px;cursor:nwse-resize;place-items:center}
+#caption.selected #resize{display:grid}
+#resize::after{content:"";width:12px;height:12px;border-radius:50%;border:2px solid #102a21;background:var(--mint)}
+@container(max-width:500px){.tx-tools{width:100%}#tools button,#text{flex:1}}
+@container(max-width:350px){#tools button{font-size:13px;padding-inline:4px}}
+@media(min-width:801px){@container(max-width:500px){article>section{min-height:86px}}}
 figure img{width:100%;height:100%;position:absolute;object-fit:contain;background:black}
 [hidden],img:not([src]){display:none!important}
 audio{width:100%;height:40px}
@@ -88,13 +102,24 @@ dialog .row{justify-content:flex-end}
 <main>
 <article>
 <section><h2><b>TX</b>Source image</h2>
-<div class="row">
+<div id="tools" class="row tx-tools">
 <button id="upload">Open photo</button>
 <button id="bars" title="Restore color bars" hidden>Color bars</button>
+<button id="addText">Add text</button>
+</div>
+<div id="editor" class="row tx-tools" hidden>
+<input id="text" aria-label="Text on image" maxlength="40" spellcheck="false" autocomplete="off" enterkeyhint="done">
+<button id="removeText" aria-label="Remove text" title="Remove text">×</button>
+<button id="done">Done</button>
 </div>
 <input type="file" id="photo" accept="image/jpeg,image/png" hidden>
 </section>
-<figure id="drop"><img id="original" alt="Color bars" draggable="false"></figure>
+<figure id="drop">
+<img id="original" alt="Color bars" draggable="false">
+<div id="caption" hidden tabindex="0" role="button" aria-label="Move or edit text">
+<canvas></canvas><span id="resize" title="Resize text"></span>
+</div>
+</figure>
 <div class="row"><button class="primary" id="run">Encode and test WAV</button><a hidden id="save" download="fries.wav">Save WAV</a></div>
 <output id="tx"></output>
 <audio controls id="player" hidden></audio>
@@ -136,6 +161,8 @@ let photo, audio, rate, stopRecording, loopback=false
 const controls=document.querySelectorAll("input,select,article button,#clearHistory")
 function busy(on){
  controls.forEach(c=>c.disabled=on)
+ caption.inert=on
+ if(on)editing(false)
 }
 function showStatus(id,text,error=false){
  el(id).textContent=text
@@ -178,7 +205,14 @@ async function updateBars(){
   preview.src=URL.createObjectURL(blob)
  }catch(e){if(request===card&&!photo)showStatus("tx",e.message,true)}
 }
-call.oninput=()=>{reset();updateBars()}
+call.oninput=()=>{
+ reset()
+ updateBars()
+ if(autoCall&&!caption.hidden){
+  text.value="CQ CQ "+callsign()
+  drawText()
+ }
+}
 el("mode").onchange=reset
 updateBars()
 
@@ -194,8 +228,17 @@ async function openPhoto(file){
   const image=new Image()
   image.src=url
   await image.decode()
+  if(image.naturalWidth*image.naturalHeight>24000000){
+   URL.revokeObjectURL(url)
+   showStatus("tx","Choose a photo up to 24 megapixels.",true)
+   return
+  }
   reset()
   release(preview)
+  clearText()
+  const scale=Math.min(640/image.naturalWidth,480/image.naturalHeight)
+  width=Math.max(1,Math.round(image.naturalWidth*scale))
+  height=Math.max(1,Math.round(image.naturalHeight*scale))
   photo=file
   preview.src=url
   preview.alt=file.name
@@ -208,6 +251,9 @@ async function openPhoto(file){
 el("bars").onclick=()=>{
  reset()
  release(preview)
+ clearText()
+ width=640
+ height=480
  photo=null
  el("bars").hidden=true
  updateBars()
@@ -229,6 +275,121 @@ drop.ondrop=e=>{
  drop.classList.remove("dragging")
  openPhoto(e.dataTransfer.files[0])
 }
+// Keep the caption in the same pixel coordinates as the fitted photo.
+const caption=el("caption"), text=el("text"), editor=el("editor")
+const ink=caption.querySelector("canvas")
+let width=640,height=480,x,y,size,autoCall
+function place(cx,cy,fontSize){
+ const scale=Math.min(fontSize/80,width/ink.width,height/ink.height)
+ const w=ink.width*scale,h=ink.height*scale
+ x=Math.max(w/2,Math.min(cx,width-w/2))
+ y=Math.max(h/2,Math.min(cy,height-h/2))
+ size=scale*80
+ caption.style.left=(320-width/2+x-w/2)/640*100+"%"
+ caption.style.top=(240-height/2+y-h/2)/480*100+"%"
+ caption.style.width=w/640*100+"%"
+}
+function drawText(){
+ reset()
+ const value=text.value.trim()
+ caption.hidden=!value
+ if(!value)return
+ const ctx=ink.getContext("2d")
+ const font="bold 80px sans-serif"
+ ctx.font=font
+ const m=ctx.measureText(value)
+ ink.width=Math.ceil(m.actualBoundingBoxLeft+m.actualBoundingBoxRight)+24
+ ink.height=Math.ceil(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)+24
+ ctx.font=font
+ ctx.lineWidth=11
+ ctx.lineJoin="round"
+ ctx.fillStyle="white"
+ const left=12+m.actualBoundingBoxLeft,base=12+m.actualBoundingBoxAscent
+ ctx.strokeText(value,left,base)
+ ctx.fillText(value,left,base)
+ place(x,y,size)
+}
+function editing(on){
+ editor.hidden=!on
+ el("tools").hidden=on
+ caption.classList.toggle("selected",on)
+ el("addText").textContent=caption.hidden?"Add text":"Edit text"
+}
+el("addText").onclick=()=>{
+ if(caption.hidden){
+  x=width/2
+  y=height*.18
+  size=48
+  autoCall=true
+  text.value="CQ CQ "+callsign()
+  drawText()
+ }
+ editing(true)
+ text.focus()
+ text.select()
+}
+text.oninput=()=>{autoCall=false;drawText()}
+text.onkeydown=e=>{
+ if(!e.isComposing&&(e.key==="Enter"||e.key==="Escape"))editing(false)
+}
+function clearText(){
+ text.value=""
+ caption.hidden=true
+ editing(false)
+}
+el("removeText").onclick=()=>{clearText();reset()}
+el("done").onclick=()=>editing(false)
+caption.onkeydown=e=>{
+ if(e.key==="Delete"||e.key==="Backspace")el("removeText").click()
+ else if(e.key==="Enter"||e.key===" ")el("addText").click()
+ else if(e.key==="Escape")editing(false)
+ else if(e.key.startsWith("Arrow")){
+  const [dx,dy]={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]}[e.key]
+  place(x+dx,y+dy,size)
+  reset()
+ }else return
+ e.preventDefault()
+}
+drop.onclick=e=>{
+ if(editor.hidden||e.target!==preview||caption.hidden)return
+ const r=drop.getBoundingClientRect()
+ place((e.clientX-r.left)*640/r.width-320+width/2,(e.clientY-r.top)*480/r.height-240+height/2,size)
+ reset()
+}
+caption.onpointerdown=e=>{
+ if(e.button!==0||!e.isPrimary)return
+ editing(true)
+ caption.focus({preventScroll:true})
+ caption.setPointerCapture(e.pointerId)
+ const startX=x,startY=y,startSize=size
+ const scale=640/drop.getBoundingClientRect().width
+ caption.onpointermove=move=>{
+  if(move.pointerId!==e.pointerId||caption.inert)return
+  const dx=(move.clientX-e.clientX)*scale,dy=(move.clientY-e.clientY)*scale
+  if(e.target===el("resize")){
+   const delta=(dx*ink.width+dy*ink.height)/(ink.width**2+ink.height**2)
+   place(startX,startY,Math.max(20,startSize+160*delta))
+  }else place(startX+dx,startY+dy,startSize)
+  reset()
+ }
+}
+caption.onlostpointercapture=()=>{caption.onpointermove=null}
+async function withText(body){
+ if(caption.hidden)return body
+ await preview.decode()
+ const canvas=document.createElement("canvas")
+ canvas.width=width
+ canvas.height=height
+ const ctx=canvas.getContext("2d",{alpha:false})
+ ctx.imageSmoothingQuality="high"
+ ctx.drawImage(preview,0,0,width,height)
+ const w=ink.width*size/80,h=ink.height*size/80
+ ctx.drawImage(ink,x-w/2,y-h/2,w,h)
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve))
+ if(!blob)throw Error("Could not prepare image.")
+ return blob
+}
+
 function displayImage(out){
  release(el("received"))
  el("received").src=URL.createObjectURL(out.blob)
@@ -339,7 +500,7 @@ el("run").onclick=async()=>{
  audio=null;busy(true)
  showStatus("tx","Encoding…")
  try{
-  const body=photo||(await card).blob
+  const body=await withText(photo||(await card).blob)
   const out=await radio("encode",{body,call:callsign(),mode:el("mode").value})
   audio=out.blob;rate=0
   el("save").href=el("player").src=URL.createObjectURL(audio)
