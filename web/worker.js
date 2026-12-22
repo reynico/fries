@@ -80,6 +80,7 @@ self.onmessage=async({data:{id,action,call="",mode="",rate=0,body}})=>{
   }else{
    const bytes=body instanceof Blob?await body.arrayBuffer():body?.buffer
    const input=new Uint8Array(bytes)
+   if(action==="scan")return postMessage({id,...fries(action,call,rate,input)})
    if(action==="decode"){
     const codec=await (av1??=AV1())
     out=fries(action,call,rate,{bytes:input,decode:b=>decode(codec,b)})

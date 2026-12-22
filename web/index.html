@@ -593,16 +593,15 @@ function scanner(hz,signal,onError){
  }
  async function probe(){
   const from=cursor
-  const result=await radio("scan",{body:windowAt(from,from+2*hop),rate:hz})
-  const offset=await result.blob.text()
+  const {offset}=await radio("scan",{body:windowAt(from,from+2*hop),rate:hz})
   if(signal.aborted)return
   cursor+=hop
-  if(offset==="")return
+  if(offset===null)return
   // Skip this marker in the overlap, but look for a new one even if
   // the previous transmission was cut short.
   cursor+=hop
   if(start!==null)missed++
-  start=from+Number(offset)
+  start=from+offset
   progress.value=0
   progress.hidden=false
   status("Receiving…")

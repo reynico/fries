@@ -51,13 +51,23 @@ try{
  // Check microphone timing and export directly against the offline worker.
  const native=await readFile(dir+"/native.wav")
  const samples=Array.from(new Int16Array(native.buffer,native.byteOffset+44,6000))
+ const offsets=await page.evaluate(async samples=>{
+  const offsets=[]
+  for(const pad of [0,600]){
+   const body=new Float32Array(samples.length+pad)
+   body.set(samples.map(v=>v/32768),pad)
+   offsets.push((await radio("scan",{body,rate:12000})).offset)
+  }
+  return offsets
+ },samples)
+ assert.deepEqual(offsets,[0,600])
  for(const rate of [44100,48000]){
   const result=await page.evaluate(async({samples,rate})=>{
    const body=new Float32Array(rate*2/5)
-   const scan=async()=>(await radio("scan",{body,rate})).blob.text()
+   const scan=async()=>(await radio("scan",{body,rate})).offset
    const idle=await scan()
    for(let i=0;i<body.length;i++)body[i]=samples[1200+Math.floor(i*12000/rate)]/32768
-   const start=Number(await scan())
+   const start=await scan()
    const wav=await radio("capture",{body,rate})
    const pcm=new Int16Array(await wav.blob.arrayBuffer(),44)
    const rejected=await Promise.allSettled([
@@ -68,7 +78,8 @@ try{
    ])
    return {idle,start,length:pcm.length,first:pcm[0],rejected:rejected.every(r=>r.status==="rejected")}
   },{samples,rate})
-  assert.equal(result.idle,"")
+  assert.equal(result.idle,null)
+  assert.equal(typeof result.start,"number")
   assert.ok(Math.abs(result.start+rate/10)<=8)
   assert.equal(result.length,4800)
   assert.equal(result.first,Math.trunc(samples[1200]*32767/32768))

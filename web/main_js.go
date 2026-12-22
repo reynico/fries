@@ -4,7 +4,6 @@ import (
 	"errors"
 	"image"
 	"math"
-	"strconv"
 	"syscall/js"
 
 	"github.com/reynico/fries/burst"
@@ -53,8 +52,6 @@ func run(action, call string, rate int, data js.Value) (result, error) {
 			return result{}, err
 		}
 		return result{data: burst.WAV(pcm), mime: "audio/wav"}, nil
-	case "scan":
-		return scan(bytesFromJS(data), rate)
 	case "capture":
 		pcm, err := burst.ReadMicrophone(bytesFromJS(data), rate)
 		if err != nil {
@@ -80,21 +77,20 @@ func run(action, call string, rate int, data js.Value) (result, error) {
 }
 
 // Report the frame start in browser samples relative to this window.
-// An empty response means the training sequence has not arrived yet.
-func scan(body []byte, rate int) (result, error) {
+// Null means no marker. Zero is a valid offset.
+func scan(body []byte, rate int) map[string]any {
 	if rate < 8000 || rate > 96000 || len(body) > rate*4 {
-		return result{}, errors.New("scan up to one second of microphone audio")
+		return map[string]any{"error": "scan up to one second of microphone audio"}
 	}
 	pcm, err := burst.ReadMicrophone(body, rate)
 	if err != nil {
-		return result{}, err
+		return map[string]any{"error": err.Error()}
 	}
-	out := result{mime: "text/plain"}
-	if start, ok := burst.FrameStart(pcm); ok {
-		offset := math.Round(float64(start) * float64(rate) / burst.Rate)
-		out.data = []byte(strconv.Itoa(int(offset)))
+	start, ok := burst.FrameStart(pcm)
+	if !ok {
+		return map[string]any{"offset": nil}
 	}
-	return out, nil
+	return map[string]any{"offset": math.Round(float64(start) * float64(rate) / burst.Rate)}
 }
 
 func receive(body []byte, rate int) (burst.Frame, error) {
@@ -113,7 +109,11 @@ func receive(body []byte, rate int) (burst.Frame, error) {
 
 func main() {
 	js.Global().Set("fries", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		out, err := run(args[0].String(), args[1].String(), args[2].Int(), args[3])
+		action, rate := args[0].String(), args[2].Int()
+		if action == "scan" {
+			return scan(bytesFromJS(args[3]), rate)
+		}
+		out, err := run(action, args[1].String(), rate, args[3])
 		if err != nil {
 			return map[string]any{"error": err.Error()}
 		}
