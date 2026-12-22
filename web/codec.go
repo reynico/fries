@@ -1,3 +1,5 @@
+//go:build !js
+
 package main
 
 import (
@@ -38,11 +40,6 @@ func toPNG(ctx context.Context, data []byte, format string, args ...string) ([]b
 	return ffmpeg(ctx, data, format, args...)
 }
 
-type picture struct {
-	stream  []byte
-	setting string
-}
-
 func compress(ctx context.Context, input []byte, limit int) (picture, error) {
 	cfg, kind, err := image.DecodeConfig(bytes.NewReader(input))
 	if err != nil || (kind != "png" && kind != "jpeg") || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 24000000/cfg.Height {
@@ -62,68 +59,19 @@ func compress(ctx context.Context, input []byte, limit int) (picture, error) {
 		}
 	}
 
-	// Try lossless RGB first. Limit quantization before reducing the dimensions.
-	const fullSize, maxCRF = 40, 52
-	try := func(crf, size int) (picture, error) {
-		w := max(1, (cfg.Width*size+fullSize/2)/fullSize)
-		h := max(1, (cfg.Height*size+fullSize/2)/fullSize)
+	return fit(cfg.Width, cfg.Height, limit, func(w, h, crf int) ([]byte, error) {
 		var args []string
-		if size < fullSize {
+		if w != cfg.Width || h != cfg.Height {
 			args = append(args, "-vf", fmt.Sprintf("scale=%d:%d:flags=lanczos", w, h))
 		}
-		pix, setting := "gbrp", "lossless"
+		pix := "gbrp"
 		if crf > 0 {
-			pix, setting = "yuv420p", fmt.Sprintf("CRF %d", crf)
+			pix = "yuv420p"
 		}
 		args = append(args, "-c:v", "libaom-av1", "-cpu-used", "4", "-still-picture", "1",
 			"-b:v", "0", "-crf", strconv.Itoa(crf), "-pix_fmt", pix, "-f", "obu")
-		stream, err := ffmpeg(ctx, input, format, args...)
-		return picture{stream, fmt.Sprintf("%d x %d / %s", w, h, setting)}, err
-	}
-	best, err := try(0, fullSize)
-	if err != nil || len(best.stream) <= limit {
-		return best, err
-	}
-
-	// Find the largest size that fits, then spend any spare bytes on quality.
-	size := fullSize
-	best, err = try(maxCRF, size)
-	if err != nil {
-		return picture{}, err
-	}
-	if len(best.stream) > limit {
-		size = 0
-		for upper := fullSize; upper-size > 1; {
-			mid := (size + upper) / 2
-			p, err := try(maxCRF, mid)
-			if err != nil {
-				return picture{}, err
-			}
-			if len(p.stream) <= limit {
-				size = mid
-				best = p
-			} else {
-				upper = mid
-			}
-		}
-		if size == 0 {
-			return picture{}, fmt.Errorf("cannot fit image in %d bytes", limit)
-		}
-	}
-	for low, high := -1, maxCRF; low+1 < high; {
-		mid := (high + low) / 2
-		p, err := try(mid, size)
-		if err != nil {
-			return picture{}, err
-		}
-		if len(p.stream) <= limit {
-			high = mid
-			best = p
-		} else {
-			low = mid
-		}
-	}
-	return best, nil
+		return ffmpeg(ctx, input, format, args...)
+	})
 }
 
 func decompress(ctx context.Context, data []byte) ([]byte, error) {
