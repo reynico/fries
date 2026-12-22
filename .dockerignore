@@ -9,3 +9,5 @@
 !experiments/channel/*.go
 !web/codec/*.c
 !web/browser.mjs
+!build.sh
+!web/codec/build.sh
