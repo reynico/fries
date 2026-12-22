@@ -4,8 +4,8 @@ package picture
 
 import (
 	"errors"
-	"fmt"
 	"image"
+	"strconv"
 
 	"github.com/reynico/fries/burst"
 )
@@ -76,7 +76,7 @@ func Fit(width, height int, call string, mode burst.Profile, encode Encoder) (bu
 		return burst.Frame{}, err
 	}
 	if best == nil {
-		return burst.Frame{}, fmt.Errorf("cannot fit image in %d bytes", mode.Capacity())
+		return burst.Frame{}, errors.New("cannot fit image in " + strconv.Itoa(mode.Capacity()) + " bytes")
 	}
 
 	// Spend the remaining bytes in each region on detail.

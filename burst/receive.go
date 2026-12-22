@@ -2,14 +2,14 @@ package burst
 
 import (
 	"errors"
-	"fmt"
 	"math"
 	"math/cmplx"
+	"strconv"
 )
 
 const maxRecordingSeconds = 30
 
-var recordingTooLong = fmt.Errorf("use a recording up to %d seconds long", maxRecordingSeconds)
+var recordingTooLong = errors.New("use a recording up to " + strconv.Itoa(maxRecordingSeconds) + " seconds long")
 
 func power(z complex128) float64 { return real(z)*real(z) + imag(z)*imag(z) }
 
@@ -144,7 +144,8 @@ func findStart(x []complex128, from int) (float64, bool) {
 
 func acquire(x []complex128) ([]complex128, int, error) {
 	if len(x) < endData*step-80 {
-		return nil, 0, fmt.Errorf("Recording too short (%.2f s)", float64(len(x))/Rate)
+		duration := strconv.FormatFloat(float64(len(x))/Rate, 'f', 2, 64)
+		return nil, 0, errors.New("Recording too short (" + duration + " s)")
 	}
 	err := errors.New("No start marker detected")
 	for from := 0; ; {
