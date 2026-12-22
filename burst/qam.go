@@ -23,7 +23,7 @@ const (
 )
 
 var (
-	bitOrder                [QAM64 + 1][]uint16 // At most 48,600 coded bits.
+	bitOrder                [TiledQPSK + 1][]uint16 // At most 48,600 coded bits.
 	pulse                   [2*span + 1]float64
 	carrier                 [8]complex128
 	syncSeq, pilots, ending []complex128
@@ -32,6 +32,13 @@ var (
 func init() {
 	for m := QPSK; m <= QAM64; m++ {
 		bitOrder[m] = interleaver(int(m) * fec.Bits)
+	}
+	// Interleave each tile within its own 225 pilot groups.
+	order := interleaver(fec.TileBits)
+	for i := range 4 {
+		for _, j := range order {
+			bitOrder[TiledQPSK] = append(bitOrder[TiledQPSK], uint16(i*fec.TileBits)+j)
+		}
 	}
 	for i := range carrier {
 		theta := math.Pi * float64(i) / 4
@@ -62,9 +69,16 @@ func known(seed sequence, n int) []complex128 {
 
 func marker(m Profile) []complex128 { return known(sequence(m)+90, profileLen) }
 
+func (m Profile) bitsPerAxis() int {
+	if m == TiledQPSK {
+		return 1
+	}
+	return int(m)
+}
+
 // Gray labels on each axis. Scale each constellation to unit mean power.
 func (m Profile) axis(level int) float64 {
-	n := 1 << m
+	n := 1 << m.bitsPerAxis()
 	return float64(2*level+1-n) / math.Sqrt(float64(2*(n*n-1))/3)
 }
 
@@ -85,7 +99,7 @@ func symbols(m Profile, bits []byte) []complex128 {
 	pos := 0
 	axis := func() float64 {
 		g := 0
-		for range int(m) {
+		for range m.bitsPerAxis() {
 			g = 2*g + (int(bits[order[pos]]) ^ (rand.next() & 1))
 			pos++
 		}
@@ -134,9 +148,9 @@ func softBits(m Profile, z []complex128, weights []float64) []float64 {
 	rand := sequence(0x1234)
 	pos := 0
 	axis := func(v, weight float64) {
-		for j := int(m) - 1; j >= 0; j-- {
+		for j := m.bitsPerAxis() - 1; j >= 0; j-- {
 			best := [2]float64{100, 100}
-			for i := 0; i < 1<<m; i++ {
+			for i := 0; i < 1<<m.bitsPerAxis(); i++ {
 				b := ((i ^ (i >> 1)) >> j) & 1
 				d := v - m.axis(i)
 				best[b] = min(best[b], d*d)

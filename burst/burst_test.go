@@ -12,7 +12,7 @@ func TestAudio(t *testing.T) {
 	for mode := QPSK; mode <= QAM64; mode++ {
 		data := make([]byte, mode.Capacity())
 		rng.Read(data)
-		samples, err := Transmit(Frame{mode, "n0call", data})
+		samples, err := Transmit(Frame{Mode: mode, Call: "n0call", Payload: data})
 		if err != nil || len(samples) != 60000 {
 			t.Fatal(err, len(samples))
 		}
@@ -38,13 +38,13 @@ func TestAudio(t *testing.T) {
 }
 
 func TestReject(t *testing.T) {
-	if _, err := Transmit(Frame{QPSK, "TEST", make([]byte, 1298)}); err == nil {
+	if _, err := Transmit(Frame{Mode: QPSK, Call: "TEST", Payload: make([]byte, 1298)}); err == nil {
 		t.Fatal("oversized packet")
 	}
 	if _, err := Receive(make([]int16, Samples)); err == nil {
 		t.Fatal("silence")
 	}
-	x, _ := Transmit(Frame{QAM64, "TEST", []byte{1, 2, 3}})
+	x, _ := Transmit(Frame{Mode: QAM64, Call: "TEST", Payload: []byte{1, 2, 3}})
 	clear(x[15000:45000])
 	if _, err := Receive(x); err == nil {
 		t.Fatal("corrupt payload")
@@ -96,5 +96,86 @@ func TestRecordingLimit(t *testing.T) {
 	}
 	if _, err := Receive(x); err != recordingTooLong {
 		t.Fatal("PCM limit", err)
+	}
+}
+
+func TestTileLoss(t *testing.T) {
+	sent := Frame{Mode: TiledQPSK, Call: "////////////"}
+	rng := rand.New(rand.NewSource(8))
+	for i, n := range []int{1, 255, 256, TileCapacity} {
+		sent.Tiles[i] = make([]byte, n)
+		rng.Read(sent.Tiles[i])
+	}
+	pcm, err := Transmit(sent)
+	if err != nil || len(pcm) != Samples {
+		t.Fatal(err, len(pcm))
+	}
+	// Blank every combination of the four slots, keeping sync and trailer.
+	const slot = groups * groupLen * step / 4
+	for mask := range 16 {
+		audio := append([]int16(nil), pcm...)
+		for i := range sent.Tiles {
+			if mask&(1<<i) != 0 {
+				k := leader + startData*step + i*slot
+				clear(audio[k : k+slot])
+			}
+		}
+		got, err := Receive(audio)
+		if mask == 15 {
+			if err == nil {
+				t.Fatal("accepted empty frame")
+			}
+			continue
+		}
+		if err != nil || got.Mode != sent.Mode || got.Call != sent.Call {
+			t.Fatalf("mask %04b: %s %v", mask, got.Call, err)
+		}
+		for i, want := range sent.Tiles {
+			if mask&(1<<i) != 0 {
+				want = nil
+			}
+			if !bytes.Equal(got.Tiles[i], want) {
+				t.Fatalf("mask %04b, tile %d", mask, i)
+			}
+		}
+	}
+	sent.Tiles[2] = nil
+	if _, err := Transmit(sent); err == nil {
+		t.Fatal("transmitted incomplete frame")
+	}
+	sent.Tiles[2] = make([]byte, TileCapacity+1)
+	if _, err := Transmit(sent); err == nil {
+		t.Fatal("transmitted oversized tile")
+	}
+}
+func TestTileChecks(t *testing.T) {
+	f := Frame{Mode: TiledQPSK, Call: "TEST/P", Tiles: [4][]byte{{1}, {2}, {3}, {4}}}
+	a, err := f.encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Call = "OTHER"
+	b, err := f.encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := len(a) / 4
+	// Keep the first tile, swap two slots and splice a foreign fourth tile.
+	for i := range n {
+		a[n+i], a[2*n+i] = a[2*n+i], a[n+i]
+	}
+	copy(a[3*n:], b[3*n:])
+	scores := make([]float64, len(a))
+	for i, v := range a {
+		scores[i] = 1 - 2*float64(v)
+	}
+	var partial Frame
+	if _, err := partial.parse(TiledQPSK, scores); err == nil || partial.Call != "TEST/P" || !bytes.Equal(partial.Tiles[0], []byte{1}) {
+		t.Fatal("expected only first tile")
+	}
+	for _, tile := range partial.Tiles[1:] {
+		if tile != nil {
+			t.Fatal("accepted misplaced or foreign tile")
+		}
 	}
 }

@@ -80,7 +80,7 @@ func TestScanNoiseBursts(t *testing.T) {
 
 func TestDamagedMarkers(t *testing.T) {
 	data := bytes.Repeat([]byte("voice path"), 110)
-	x, err := Transmit(Frame{QPSK, "TEST", data})
+	x, err := Transmit(Frame{Mode: QPSK, Call: "TEST", Payload: data})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestDamagedMarkers(t *testing.T) {
 }
 
 func TestAcquisitionHints(t *testing.T) {
-	x, _ := Transmit(Frame{QPSK, "TEST", []byte("example")})
+	x, _ := Transmit(Frame{Mode: QPSK, Call: "TEST", Payload: []byte("example")})
 	for _, c := range []struct {
 		pcm  []int16
 		want string

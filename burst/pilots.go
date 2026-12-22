@@ -131,7 +131,7 @@ func pilotWeights(z []complex128) []float64 {
 
 // A voice path can smear a symbol across adjacent sampling instants. Keep
 // two samples per symbol and learn the timing and the inverse filter together.
-func decodeFractional(raw, ref []complex128, mode Profile) (Frame, error) {
+func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile) (Frame, error) {
 	const stride = step / 2
 	const radius = 300 // 75 ms on either side
 	x := make([]complex128, 2*count)
@@ -171,7 +171,7 @@ func decodeFractional(raw, ref []complex128, mode Profile) (Frame, error) {
 
 	z := filterFractional(x, target)
 	metrics := softBits(mode, z, pilotWeights(z))
-	f, err := parse(mode, metrics)
+	f, err := partial.parse(mode, metrics)
 	if err == nil {
 		return f, nil
 	}
@@ -189,7 +189,7 @@ func decodeFractional(raw, ref []complex128, mode Profile) (Frame, error) {
 		target[2*i] = v
 	}
 	z = filterFractional(x, target)
-	return parse(mode, softBits(mode, z, pilotWeights(z)))
+	return partial.parse(mode, softBits(mode, z, pilotWeights(z)))
 }
 
 // Fit each half separately and blend over the shared 750 ms.

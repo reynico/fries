@@ -17,10 +17,14 @@ const (
 	QPSK Profile = 1 + iota
 	QAM16
 	QAM64
+	TiledQPSK
 	header = 32
 )
 
 func (p Profile) Capacity() int {
+	if p == TiledQPSK {
+		return 4 * TileCapacity
+	}
 	if p < QPSK || p > QAM64 {
 		return 0
 	}
@@ -31,6 +35,7 @@ type Frame struct {
 	Mode    Profile
 	Call    string
 	Payload []byte
+	Tiles   [4][]byte // TiledQPSK, in reading order. Missing tiles are nil.
 }
 
 var station = regexp.MustCompile("^[A-Z0-9/]{1,12}$")
@@ -50,6 +55,14 @@ func (f Frame) encode() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if f.Mode == TiledQPSK {
+		return f.encodeTiles(call)
+	}
+	for _, tile := range f.Tiles {
+		if len(tile) != 0 {
+			return nil, errors.New("tiles require tiled QPSK")
+		}
+	}
 	if len(f.Payload) == 0 || len(f.Payload) > f.Mode.Capacity() {
 		return nil, errors.New("invalid profile or payload size")
 	}
@@ -68,7 +81,10 @@ func (f Frame) encode() ([]byte, error) {
 	return bits, nil
 }
 
-func parse(mode Profile, metrics []float64) (Frame, error) {
+func (partial *Frame) parse(mode Profile, metrics []float64) (Frame, error) {
+	if mode == TiledQPSK {
+		return partial.parseTiles(metrics)
+	}
 	data := make([]byte, 0, int(mode)*fec.Bytes)
 	for len(metrics) > 0 {
 		block, ok := fec.Decode(metrics[:fec.Bits])
@@ -85,10 +101,10 @@ func parse(mode Profile, metrics []float64) (Frame, error) {
 	if string(data[:2]) != "B5" || Profile(data[2]) != mode || !station.MatchString(call) || length < 1 || length > mode.Capacity() || crc32.ChecksumIEEE(data) != checksum {
 		return Frame{}, invalid
 	}
-	return Frame{mode, call, data[header : header+length]}, nil
+	return Frame{Mode: mode, Call: call, Payload: data[header : header+length]}, nil
 }
 
-// Deterministic whitening and permutation across all codewords.
+// Deterministic whitening and permutation.
 type sequence uint32
 
 func (s *sequence) next() int {

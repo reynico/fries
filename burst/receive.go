@@ -280,7 +280,7 @@ func Receive(pcm []int16) (Frame, error) {
 	}
 	var best float64
 	var mode Profile
-	for m := QPSK; m <= QAM64; m++ {
+	for m := QPSK; m <= TiledQPSK; m++ {
 		var c complex128
 		for i, v := range marker(m) {
 			c += z[training+i] * cmplx.Conj(v)
@@ -294,9 +294,10 @@ func Receive(pcm []int16) (Frame, error) {
 		return Frame{}, invalid
 	}
 	// Keep the short equalizer as the inexpensive first attempt.
+	var partial Frame
 	gains := pilotGains(z)
 	track(z, gains[:])
-	if frame, err := parse(mode, softBits(mode, z, nil)); err == nil {
+	if frame, err := partial.parse(mode, softBits(mode, z, nil)); err == nil {
 		return frame, nil
 	}
 
@@ -308,12 +309,17 @@ func Receive(pcm []int16) (Frame, error) {
 		{48, 30, groups * groupLen / 2}, // handle delayed reflections
 	} {
 		y := equalizePilots(samples, gains[:groups], ref, filter.radius, filter.half, filter.block)
-		if frame, err := parse(mode, softBits(mode, y, pilotWeights(y))); err == nil {
+		if frame, err := partial.parse(mode, softBits(mode, y, pilotWeights(y))); err == nil {
 			return frame, nil
 		}
 	}
-	if len(x)-start < count*step {
-		return Frame{}, invalid
+	if len(x)-start >= count*step {
+		if f, err := partial.decodeFractional(x[start:], ref, mode); err == nil {
+			return f, nil
+		}
 	}
-	return decodeFractional(x[start:], ref, mode)
+	if partial.Call != "" {
+		return partial, nil
+	}
+	return Frame{}, invalid
 }
