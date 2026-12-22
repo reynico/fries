@@ -165,7 +165,7 @@ dialog .row{justify-content:flex-end}
 <script src="radio.js"></script>
 <script>
 const el=id=>document.getElementById(id)
-let photo, audio, rate, stopRecording, loopback=false
+let audio, rate, stopRecording, loopback=false
 const controls=document.querySelectorAll("input,select,article button,#clearHistory")
 function busy(on){
  controls.forEach(c=>c.disabled=on)
@@ -201,21 +201,20 @@ const drop=el("drop")
 function callsign(){
  return call.value.toUpperCase()||call.defaultValue
 }
-let card
+let card // The current color bar request, or null when showing a photo.
 async function updateBars(){
- if(photo)return
  const request=card=radio("bars",{call:call.validity.valid?callsign():call.defaultValue})
  try{
   const {blob}=await request
-  if(request!==card||photo)return
+  if(request!==card)return
   release(preview)
   setLabel(preview.attributes.alt,"Color bars")
   preview.src=URL.createObjectURL(blob)
- }catch(e){if(request===card&&!photo)showStatus("tx",e.message,true)}
+ }catch(e){if(request===card)showStatus("tx",e.message,true)}
 }
 call.oninput=()=>{
  reset()
- updateBars()
+ if(card)updateBars()
  if(autoCall&&!caption.hidden){
   text.value="CQ CQ "+callsign()
   drawText()
@@ -228,6 +227,10 @@ async function openPhoto(file){
  if(!file||el("upload").disabled)return
  if(file.type!=="image/jpeg"&&file.type!=="image/png"){
   showStatus("tx","Choose a JPEG or PNG.",true)
+  return
+ }
+ if(file.size>20*1024*1024){
+  showStatus("tx","Input too large (20 MiB maximum)",true)
   return
  }
  busy(true)
@@ -247,7 +250,7 @@ async function openPhoto(file){
   const scale=Math.min(640/image.naturalWidth,480/image.naturalHeight)
   width=Math.max(1,Math.round(image.naturalWidth*scale))
   height=Math.max(1,Math.round(image.naturalHeight*scale))
-  photo=file
+  card=null
   preview.src=url
   setLabel(preview.attributes.alt,"%s",file.name)
   el("bars").hidden=false
@@ -262,7 +265,6 @@ el("bars").onclick=()=>{
  clearText()
  width=640
  height=480
- photo=null
  el("bars").hidden=true
  updateBars()
 }
@@ -382,20 +384,18 @@ caption.onpointerdown=e=>{
  }
 }
 caption.onlostpointercapture=()=>{caption.onpointermove=null}
-async function withText(body){
- if(caption.hidden)return body
+async function sourceImage(){
+ await card
  await preview.decode()
- const canvas=document.createElement("canvas")
- canvas.width=width
- canvas.height=height
+ const canvas=new OffscreenCanvas(width,height)
  const ctx=canvas.getContext("2d",{alpha:false})
  ctx.imageSmoothingQuality="high"
  ctx.drawImage(preview,0,0,width,height)
- const w=ink.width*size/80,h=ink.height*size/80
- ctx.drawImage(ink,x-w/2,y-h/2,w,h)
- const blob=await new Promise(resolve=>canvas.toBlob(resolve))
- if(!blob)throw Error("Could not prepare image.")
- return blob
+ if(!caption.hidden){
+  const w=ink.width*size/80,h=ink.height*size/80
+  ctx.drawImage(ink,x-w/2,y-h/2,w,h)
+ }
+ return canvas.transferToImageBitmap()
 }
 
 function displayImage(out){
@@ -508,7 +508,7 @@ el("run").onclick=async()=>{
  audio=null;busy(true)
  showStatus("tx","Encoding…")
  try{
-  const body=await withText(photo||(await card).blob)
+  const body=await sourceImage()
   const out=await radio("encode",{body,call:callsign(),mode:el("mode").value})
   audio=out.blob;rate=0
   el("save").href=el("player").src=URL.createObjectURL(audio)

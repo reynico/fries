@@ -54,7 +54,6 @@ const spanish={
  "Choose a JPEG or PNG.":"Elegí una imagen JPEG o PNG.",
  "Choose a photo up to 24 megapixels.":"Elegí una foto de hasta 24 megapíxeles.",
  "Could not open image.":"No se pudo abrir la imagen.",
- "Could not prepare image.":"No se pudo preparar la imagen.",
  "Radio unavailable. Reload the page.":"Radio no disponible. Volvé a cargar la página.",
  "Input too large (20 MiB maximum)":"El archivo supera el límite de 20 MiB.",
  "Invalid AV1 image":"Imagen AV1 no válida",

@@ -19,7 +19,7 @@ function radio(action,options={}){
  return new Promise((resolve,reject)=>{
   if(failed)throw Error("Radio unavailable. Reload the page.")
   const id=++requestID
-  worker.postMessage({id,action,...options})
+  worker.postMessage({id,action,...options},action==="encode"?[options.body]:[])
   pending.set(id,{resolve,reject})
  })
 }
