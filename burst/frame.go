@@ -10,7 +10,7 @@ import (
 	"github.com/reynico/fries/burst/internal/fec"
 )
 
-// Profile values select the on-air marker sequence.
+// Profile identifies the on-air format. The QAM headers carry these values.
 type Profile int
 
 const (
@@ -22,14 +22,22 @@ const (
 
 var profiles = [...]Profile{QPSK, QAM16, QAM64}
 
+var formats = [...]struct {
+	markerSeed  sequence
+	bitsPerAxis int
+	codewords   int
+	capacity    int
+}{
+	QPSK:  {94, 1, 4, 4 * TileCapacity},
+	QAM16: {92, 2, 2, 2*fec.Bytes - header},
+	QAM64: {93, 3, 3, 3*fec.Bytes - header},
+}
+
 func (p Profile) Capacity() int {
-	if p == QPSK {
-		return 4 * TileCapacity
-	}
-	if p < QAM16 || p > QAM64 {
+	if p < 0 || int(p) >= len(formats) {
 		return 0
 	}
-	return int(p)*fec.Bytes - header
+	return formats[p].capacity
 }
 
 type Frame struct {
@@ -86,7 +94,7 @@ func (f Frame) encode() ([]byte, error) {
 	copy(data[6:18], call)
 	copy(data[header:], f.Payload)
 	binary.BigEndian.PutUint32(data[28:], crc32.ChecksumIEEE(data))
-	bits := make([]byte, 0, int(f.Mode)*fec.Bits)
+	bits := make([]byte, 0, len(bitOrder[f.Mode]))
 	for len(data) > 0 {
 		bits = append(bits, fec.Encode(data[:fec.Bytes])...)
 		data = data[fec.Bytes:]
@@ -98,7 +106,7 @@ func (partial *Frame) parse(mode Profile, metrics []float64) (Frame, error) {
 	if mode == QPSK {
 		return partial.parseTiles(metrics)
 	}
-	data := make([]byte, 0, int(mode)*fec.Bytes)
+	data := make([]byte, 0, header+mode.Capacity())
 	for len(metrics) > 0 {
 		block, ok := fec.Decode(metrics[:fec.Bits])
 		if !ok {

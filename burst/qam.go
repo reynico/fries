@@ -25,7 +25,7 @@ const (
 )
 
 var (
-	bitOrder                [QPSK + 1][]uint16 // At most 48,600 coded bits.
+	bitOrder                [len(formats)][]uint16 // At most 48,600 coded bits.
 	pulse                   [2*span + 1]float64
 	carrier                 [8]complex128
 	syncSeq, pilots, ending []complex128
@@ -33,11 +33,11 @@ var (
 
 func init() {
 	for _, m := range []Profile{QAM16, QAM64} {
-		bitOrder[m] = interleaver(int(m) * fec.Bits)
+		bitOrder[m] = interleaver(formats[m].codewords * fec.Bits)
 	}
 	// Interleave each tile within its own 225 pilot groups.
 	order := interleaver(fec.TileBits)
-	for i := range 4 {
+	for i := range formats[QPSK].codewords {
 		for _, j := range order {
 			bitOrder[QPSK] = append(bitOrder[QPSK], uint16(i*fec.TileBits)+j)
 		}
@@ -69,18 +69,11 @@ func known(seed sequence, n int) []complex128 {
 	return z
 }
 
-func marker(m Profile) []complex128 { return known(sequence(m)+90, profileLen) }
-
-func (m Profile) bitsPerAxis() int {
-	if m == QPSK {
-		return 1
-	}
-	return int(m)
-}
+func marker(m Profile) []complex128 { return known(formats[m].markerSeed, profileLen) }
 
 // Gray labels on each axis. Scale each constellation to unit mean power.
 func (m Profile) axis(level int) float64 {
-	n := 1 << m.bitsPerAxis()
+	n := 1 << formats[m].bitsPerAxis
 	return float64(2*level+1-n) / math.Sqrt(float64(2*(n*n-1))/3)
 }
 
@@ -101,7 +94,7 @@ func symbols(m Profile, bits []byte) []complex128 {
 	pos := 0
 	axis := func() float64 {
 		g := 0
-		for range m.bitsPerAxis() {
+		for range formats[m].bitsPerAxis {
 			g = 2*g + (int(bits[order[pos]]) ^ (rand.next() & 1))
 			pos++
 		}
@@ -150,26 +143,27 @@ func softBits(m Profile, z []complex128) []float64 {
 
 func demap(m Profile, z []complex128, weights []float64, padding []paddedAxis) []float64 {
 	order := bitOrder[m]
+	bitsPerAxis := formats[m].bitsPerAxis
 	out := make([]float64, len(order))
 	rand := sequence(whiteningSeed)
 	pos := 0
 	axis := func(v, weight float64) {
 		var a paddedAxis
 		if padding != nil {
-			a = padding[pos/m.bitsPerAxis()]
+			a = padding[pos/bitsPerAxis]
 		} else {
-			for range m.bitsPerAxis() {
+			for range bitsPerAxis {
 				a.white = 2*a.white + (rand.next() & 1)
 			}
 		}
-		for j := m.bitsPerAxis() - 1; j >= 0; j-- {
+		for j := bitsPerAxis - 1; j >= 0; j-- {
 			if a.zeros&(1<<j) != 0 {
 				out[order[pos]] = 100
 				pos++
 				continue
 			}
 			best := [2]float64{100, 100}
-			for i := 0; i < 1<<m.bitsPerAxis(); i++ {
+			for i := 0; i < 1<<bitsPerAxis; i++ {
 				label := i ^ (i >> 1) ^ a.white
 				if label&a.zeros != 0 {
 					continue
