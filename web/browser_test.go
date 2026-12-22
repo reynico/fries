@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/reynico/fries/burst"
 )
 
 func TestBrowser(t *testing.T) {
@@ -41,13 +43,30 @@ func TestBrowser(t *testing.T) {
 		t.Fatalf("%v\n%s", err, output)
 	}
 
-	for _, name := range []string{"bars.wav", "photo.wav", "capture.wav"} {
+	for name, mode := range map[string]burst.Profile{
+		"bars.wav":     burst.QPSK,
+		"fast.wav":     burst.QAM64,
+		"balanced.wav": burst.QAM16,
+		"robust.wav":   burst.QPSK,
+		"capture.wav":  burst.QAM64,
+	} {
 		data, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		rx := post(t, "/decode", data, 200)
-		img, err := png.Decode(bytes.NewReader(rx.Body.Bytes()))
+		pcm, err := burst.ReadWAV(data)
+		if err != nil || (name != "capture.wav" && len(pcm) != 5*burst.Rate) {
+			t.Fatal(name, len(pcm), err)
+		}
+		frame, err := burst.Receive(pcm)
+		if err != nil || frame.Mode != mode {
+			t.Fatal(name, frame.Mode, err)
+		}
+		out, err := decompress(t.Context(), frame.Payload)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		img, err := png.Decode(bytes.NewReader(out))
 		if err != nil || img.Bounds() != image.Rect(0, 0, 640, 480) {
 			t.Fatal(name, err)
 		}
@@ -61,7 +80,7 @@ func TestBrowser(t *testing.T) {
 				}
 			}
 		}
-		if name == "photo.wav" {
+		if name != "bars.wav" && name != "capture.wav" {
 			for _, x := range []int{150, 320, 490} {
 				r, g, b, _ := img.At(x, 240).RGBA()
 				if (r+g+b > 3000) != (x == 320) {

@@ -27,6 +27,7 @@ try{
  await page.context().setOffline(true)
  await page.reload()
  await page.waitForFunction(()=>document.getElementById("original").naturalWidth===640)
+ assert.equal(await page.inputValue("#mode"),"fast")
  await page.setInputFiles("#wav",dir+"/native.wav")
  await received("N0CALL")
  const match=await page.evaluate(async()=>{
@@ -41,6 +42,7 @@ try{
   return pixels(img).every((v,i)=>v===source[i])
  })
  assert.ok(match,"native color bars")
+ await page.selectOption("#mode","robust")
  await page.click("#run")
  await received("N0CALL")
  await save("#save","bars.wav")
@@ -59,9 +61,14 @@ try{
   await openPhoto(await canvas.convertToBlob({type:"image/jpeg"}))
  })
  await page.fill("#call","test/p")
- await page.click("#run")
- await received("TEST/P")
- await save("#save","photo.wav")
+ for(const mode of ["fast","balanced","robust"]){
+  await page.selectOption("#mode",mode)
+  assert.ok(await page.isHidden("#player"))
+  assert.ok(await page.isHidden("#save"))
+  await page.click("#run")
+  await received("TEST/P")
+  await save("#save",mode+".wav")
+ }
  await page.click("#bars")
  await page.click("#scan")
  await page.waitForSelector("#gallery button")

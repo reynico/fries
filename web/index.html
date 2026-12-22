@@ -24,8 +24,8 @@ label{display:flex;align-items:center;gap:10px}
 #call{width:15ch;text-transform:uppercase}
 article>section{min-height:44px}
 #drop.dragging{outline:3px solid var(--mint);outline-offset:3px}
-button,input,main a{font:inherit;border-radius:7px;color:#f4f6f2;padding:11px 13px}
-input{border:1px solid #425054;background:#192123;min-height:45px}
+button,input,select,main a{font:inherit;border-radius:7px;color:#f4f6f2;padding:11px 13px}
+input,select{border:1px solid #425054;background:#192123;min-height:45px}
 button,main a{background:#2b383b;border:1px solid transparent;cursor:pointer;text-align:center;text-decoration:none;font-weight:600}
 button:hover,main a:hover{border-color:var(--mint)}
 button:disabled{opacity:.5;cursor:default}
@@ -65,13 +65,25 @@ dialog .row{justify-content:flex-end}
 @container(max-width:400px){#scan,#export{flex-basis:100%}#open,#record{flex:1}}
 @container(300px <= width <= 510px){.rx-actions:has(#export:not([hidden])){display:grid;grid-template-columns:1fr 1fr}}
 @media(max-width:800px){main{grid-template-columns:1fr}body{padding:18px 12px}article{padding:13px}header{margin-bottom:14px;padding-bottom:14px}button,main a{font-size:14px}}
+@media(max-width:840px){
+ header .row{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto}
+ label{display:grid;gap:4px}
+ #call{width:100%;min-width:0}
+}
 </style>
 <header>
 <div>
 <h1>FRIES</h1>
 <p>Five-second Radio Image Exchange System</p>
 </div>
+<div class="row">
 <label>Callsign<input id="call" maxlength="12" value="N0CALL" placeholder="N0CALL" pattern="[A-Za-z0-9\/]+" autocapitalize="characters" spellcheck="false"></label>
+<label>TX mode<select id="mode">
+<option value="robust">Robust · QPSK</option>
+<option value="balanced">Balanced · 16-QAM</option>
+<option value="fast" selected>Fast · 64-QAM</option>
+</select></label>
+</div>
 </header>
 <main>
 <article>
@@ -121,7 +133,7 @@ dialog .row{justify-content:flex-end}
 <script>
 const el=id=>document.getElementById(id)
 let photo, audio, rate, stopRecording, loopback=false
-const controls=document.querySelectorAll("input,article button,#clearHistory")
+const controls=document.querySelectorAll("input,select,article button,#clearHistory")
 function busy(on){
  controls.forEach(c=>c.disabled=on)
 }
@@ -167,6 +179,7 @@ async function updateBars(){
  }catch(e){if(request===card&&!photo)showStatus("tx",e.message,true)}
 }
 call.oninput=()=>{reset();updateBars()}
+el("mode").onchange=reset
 updateBars()
 
 async function openPhoto(file){
@@ -327,7 +340,7 @@ el("run").onclick=async()=>{
  showStatus("tx","Encoding…")
  try{
   const body=photo||(await card).blob
-  const out=await radio("encode",{body,call:callsign()})
+  const out=await radio("encode",{body,call:callsign(),mode:el("mode").value})
   audio=out.blob;rate=0
   el("save").href=el("player").src=URL.createObjectURL(audio)
   el("save").hidden=el("player").hidden=false
