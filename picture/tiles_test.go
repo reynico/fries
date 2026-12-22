@@ -1,18 +1,15 @@
 package picture
 
 import (
-	"bytes"
 	"errors"
 	"image"
-	"image/color"
-	"image/png"
 	"testing"
 )
 
 func TestPartialImage(t *testing.T) {
 	// Two valid tiles, a lost one and an undecodable AV1 stream.
 	tiles := [4][]byte{{1}, nil, {0}, {2}}
-	data, err := RenderTiles(tiles, func(b []byte) (image.Image, error) {
+	img, err := RenderTilesRGBA(tiles, func(b []byte) (image.Image, error) {
 		if b[0] == 0 {
 			return nil, errors.New("bad tile")
 		}
@@ -23,9 +20,8 @@ func TestPartialImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	img, err := png.Decode(bytes.NewReader(data))
-	if err != nil || img.Bounds() != image.Rect(0, 0, 640, 480) {
-		t.Fatal(err)
+	if img.Bounds() != image.Rect(0, 0, 640, 480) {
+		t.Fatal(img.Bounds())
 	}
 	// A 3:4 portrait has 140-pixel margins. Nothing may bleed into a gap.
 	for y := range 480 {
@@ -33,15 +29,15 @@ func TestPartialImage(t *testing.T) {
 			if x >= 140 && x < 320 && y < 240 || x >= 320 && x < 500 && y >= 240 {
 				continue
 			}
-			if color.RGBAModel.Convert(img.At(x, y)) != gray(0) {
+			if img.RGBAAt(x, y) != gray(0) {
 				t.Fatal("nonblack gap", x, y)
 			}
 		}
 	}
-	if color.RGBAModel.Convert(img.At(200, 100)) != gray(100) || color.RGBAModel.Convert(img.At(440, 380)) != gray(200) {
+	if img.RGBAAt(200, 100) != gray(100) || img.RGBAAt(440, 380) != gray(200) {
 		t.Fatal("wrong tile position")
 	}
-	if _, err := RenderTiles([4][]byte{}, nil); err == nil {
+	if _, err := RenderTilesRGBA([4][]byte{}, nil); err == nil {
 		t.Fatal("empty image")
 	}
 }

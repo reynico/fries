@@ -1,17 +1,15 @@
 package picture
 
 import (
-	"bytes"
 	"errors"
 	"image"
 	"image/draw"
-	"image/png"
 	"math"
 )
 
-// RenderTiles joins the received quadrants into a 640 × 480 PNG.
+// RenderTilesRGBA joins the received quadrants on a 640 × 480 canvas.
 // Missing or undecodable quadrants stay black.
-func RenderTiles(tiles [4][]byte, decode func([]byte) (image.Image, error)) ([]byte, error) {
+func RenderTilesRGBA(tiles [4][]byte, decode func([]byte) (image.Image, error)) (*image.RGBA, error) {
 	var src *image.RGBA
 	for i, b := range tiles {
 		if len(b) == 0 {
@@ -41,9 +39,7 @@ func RenderTiles(tiles [4][]byte, decode func([]byte) (image.Image, error)) ([]b
 	if src.Rect.Dx() <= 360 && src.Rect.Dy() <= 270 {
 		softenSeams(src)
 	}
-	var buf bytes.Buffer
-	err := png.Encode(&buf, scaleTiles(src))
-	return buf.Bytes(), err
+	return scaleTiles(src), nil
 }
 
 // Ease small color jumps at joins. Stop at edges and missing quadrants.

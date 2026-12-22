@@ -47,6 +47,7 @@ try{
   return pixels(img).every((v,i)=>v===source[i])
  })
  assert.ok(match,"native color bars")
+ assert.equal(await page.evaluate(async()=>(await radio("bars",{call:"TEST"})).blob.type),"image/png")
 
  // Check microphone timing and export directly against the offline worker.
  const native=await readFile(dir+"/native.wav")
@@ -108,6 +109,9 @@ try{
   })
  })
  assert.deepEqual(missing,[false,true,false,false])
+ await save("#saveImage","partial.png")
+ const png=await readFile(dir+"/partial.png")
+ assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a")
 
  // A moved caption should survive the WAV and disappear when removed.
  await page.selectOption("#mode","fast")

@@ -1,11 +1,9 @@
 package picture
 
 import (
-	"bytes"
 	"image"
 	"image/color"
 	"image/draw"
-	"image/png"
 
 	"github.com/reynico/fries/burst"
 )
@@ -93,8 +91,8 @@ func testCard(call string) *image.RGBA {
 	return m
 }
 
-// ColorBars returns a 640 × 480 PNG labeled with the station callsign.
-func ColorBars(call string) ([]byte, error) {
+// ColorBarsRGBA draws a 640 × 480 card labeled with the station callsign.
+func ColorBarsRGBA(call string) (*image.RGBA, error) {
 	if call == "" {
 		call = "N0CALL"
 	}
@@ -102,7 +100,5 @@ func ColorBars(call string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var b bytes.Buffer
-	err = png.Encode(&b, testCard(call))
-	return b.Bytes(), err
+	return testCard(call), nil
 }

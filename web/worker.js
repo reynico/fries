@@ -54,8 +54,10 @@ function decode(codec,data){
  return new ImageData(new Uint8ClampedArray(codec.HEAPU8.buffer,codec._rgba(),width*height*4),width,height)
 }
 
-async function picture(data){
- const pixels=decode(await av1,data)
+async function picture(out){
+ const pixels=out.pixels
+  ? new ImageData(new Uint8ClampedArray(out.pixels.buffer),640,480)
+  : decode(await av1,out.data)
  if(!pixels)throw Error("Invalid AV1 image")
  const {width,height}=pixels
  const ctx=canvas(640,480)
@@ -87,7 +89,7 @@ self.onmessage=async({data:{id,action,call="",mode="",rate=0,body}})=>{
    }else out=fries(action,call,rate,input)
   }
   if(out.error)throw Error(out.error)
-  const blob=action==="decode"&&!out.mime?await picture(out.data):new Blob([out.data],{type:out.mime})
+  const blob=out.mime?new Blob([out.data],{type:out.mime}):await picture(out)
   postMessage({id,blob,info:out.info})
  }catch(e){
   postMessage({id,error:e.message})

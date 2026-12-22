@@ -14,6 +14,7 @@ var modes = map[string]burst.Profile{"robust": burst.QPSK, "balanced": burst.QAM
 
 type result struct {
 	data       []byte
+	pixels     *image.RGBA
 	mime, info string
 }
 
@@ -32,8 +33,8 @@ func bytesToJS(b []byte) js.Value {
 func run(action, call string, rate int, data js.Value) (result, error) {
 	switch action {
 	case "bars":
-		png, err := picture.ColorBars(call)
-		return result{data: png, mime: "image/png"}, err
+		img, err := picture.ColorBarsRGBA(call)
+		return result{pixels: img}, err
 	case "encode":
 		// The worker keeps the source bitmap and only passes compressed bytes to Go.
 		mode := modes[data.Get("mode").String()]
@@ -63,7 +64,7 @@ func run(action, call string, rate int, data js.Value) (result, error) {
 		if err != nil || f.Mode != burst.QPSK {
 			return result{data: f.Payload, info: f.Call}, err
 		}
-		png, err := picture.RenderTiles(f.Tiles, func(b []byte) (image.Image, error) {
+		img, err := picture.RenderTilesRGBA(f.Tiles, func(b []byte) (image.Image, error) {
 			img := data.Call("decode", bytesToJS(b))
 			if img.IsNull() {
 				return nil, errors.New("invalid AV1 tile")
@@ -71,7 +72,7 @@ func run(action, call string, rate int, data js.Value) (result, error) {
 			w, h := img.Get("width").Int(), img.Get("height").Int()
 			return &image.RGBA{Pix: bytesFromJS(img.Get("data")), Stride: w * 4, Rect: image.Rect(0, 0, w, h)}, nil
 		})
-		return result{png, "image/png", f.Call}, err
+		return result{pixels: img, info: f.Call}, err
 	}
 	return result{}, errors.New("unknown radio operation")
 }
@@ -116,6 +117,9 @@ func main() {
 		out, err := run(action, args[1].String(), rate, args[3])
 		if err != nil {
 			return map[string]any{"error": err.Error()}
+		}
+		if out.pixels != nil {
+			return map[string]any{"pixels": bytesToJS(out.pixels.Pix), "info": out.info}
 		}
 		data := bytesToJS(out.data)
 		return map[string]any{"data": data, "mime": out.mime, "info": out.info}

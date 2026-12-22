@@ -17,6 +17,25 @@ import (
 	"github.com/reynico/fries/burst"
 )
 
+// ColorBars returns a 640 × 480 PNG labeled with the station callsign.
+func ColorBars(call string) ([]byte, error) {
+	return encodePNG(ColorBarsRGBA(call))
+}
+
+// RenderTiles returns the received quadrants as a 640 × 480 PNG.
+func RenderTiles(tiles [4][]byte, decode func([]byte) (image.Image, error)) ([]byte, error) {
+	return encodePNG(RenderTilesRGBA(tiles, decode))
+}
+
+func encodePNG(img *image.RGBA, err error) ([]byte, error) {
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	err = png.Encode(&buf, img)
+	return buf.Bytes(), err
+}
+
 func ffmpeg(ctx context.Context, input []byte, format string, args ...string) ([]byte, error) {
 	opts := []string{"-nostdin", "-v", "error", "-threads", "1", "-max_pixels", "24000000", "-f", format, "-i", "pipe:0", "-frames:v", "1", "-threads", "1"}
 	opts = append(opts, args...)

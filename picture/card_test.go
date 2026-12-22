@@ -2,7 +2,6 @@ package picture
 
 import (
 	"bytes"
-	"image/png"
 	"testing"
 )
 
@@ -34,20 +33,16 @@ func TestCallsign(t *testing.T) {
 
 func TestBars(t *testing.T) {
 	for _, tc := range []struct{ input, call string }{{"", "N0CALL"}, {"n0call/p", "N0CALL/P"}, {"ABC123DEF456", "ABC123DEF456"}} {
-		out, err := ColorBars(tc.input)
+		out, err := ColorBarsRGBA(tc.input)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var want bytes.Buffer
-		if err := png.Encode(&want, testCard(tc.call)); err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(out, want.Bytes()) {
+		if !bytes.Equal(out.Pix, testCard(tc.call).Pix) {
 			t.Error(tc.input)
 		}
 	}
 	for _, invalid := range []string{"NO!", "0123456789012"} {
-		if _, err := ColorBars(invalid); err == nil {
+		if _, err := ColorBarsRGBA(invalid); err == nil {
 			t.Errorf("accepted %q", invalid)
 		}
 	}
