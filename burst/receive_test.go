@@ -65,6 +65,26 @@ func TestFrameStartEcho(t *testing.T) {
 	}
 }
 
+func TestWeakTraining(t *testing.T) {
+	sent := fullFrame(QPSK)
+	pcm, err := Transmit(sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Fade just the training sequence. The picture itself is intact.
+	rng := rand.New(rand.NewSource(24))
+	for i := leader; i < leader+training*step; i++ {
+		v := .3*float64(pcm[i]) + 7800*rng.NormFloat64()
+		pcm[i] = int16(max(-32768, min(32767, v)))
+	}
+	if start, ok := FrameStart(pcm[:Rate/2]); !ok || start != 0 {
+		t.Fatalf("start %d, locked %v", start, ok)
+	}
+	if got, err := Receive(pcm); err != nil || !reflect.DeepEqual(got, sent) {
+		t.Fatalf("lost frame after weak training: %v", err)
+	}
+}
+
 func TestScanTransients(t *testing.T) {
 	// Starting or muting the microphone can produce isolated clicks at
 	// the edges of a quiet section.

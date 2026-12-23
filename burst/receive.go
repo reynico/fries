@@ -32,24 +32,33 @@ func downconvert(pcm []int16) []complex128 {
 // Sum the training correlation in 16 ms sections. A tuning offset can
 // rotate the phase several times over the full 160 ms sequence.
 func match(x, seq []complex128) float64 {
+	return correlation(x, seq, false)
+}
+
+func correlation(x, seq []complex128, phaseOnly bool) float64 {
 	var sum, diff, prev complex128
 	var energy, coherent float64
 	for i, c := range seq {
 		v := x[i*step] * cmplx.Conj(c)
+		if phaseOnly {
+			v /= complex(max(1, cmplx.Abs(v)), 0)
+			energy++
+		} else {
+			energy += power(v)
+		}
 		sum += v
 		if len(seq) > trailer && i%32 == 31 {
 			coherent += cmplx.Abs(sum)
 			sum = 0
 		}
 		diff += v * cmplx.Conj(prev)
-		energy += power(v)
 		prev = v
 	}
 	energy++
 	return max(cmplx.Abs(diff)/energy, (coherent+cmplx.Abs(sum))/math.Sqrt(energy*float64(len(seq))))
 }
 
-func peak(x, seq []complex128, lo, hi int) (float64, bool) {
+func peak(x, seq []complex128, lo, hi int, threshold float64) (float64, bool) {
 	pos := -1
 	best := 0.0
 	for i := max(lo, 1); i <= min(hi, len(x)-len(seq)*step-2); i++ {
@@ -59,7 +68,7 @@ func peak(x, seq []complex128, lo, hi int) (float64, bool) {
 			pos = i
 		}
 	}
-	if best < .43 {
+	if best < threshold {
 		return 0, false
 	}
 	left := match(x[pos-1:], seq)
@@ -119,29 +128,21 @@ func FrameStart(pcm []int16) (int, bool) {
 }
 
 func findStart(x []complex128, from int) (float64, bool) {
+	const minTraining = .33
 	for i := from; i+training*step <= len(x); i += 2 {
-		if match(x[i:], syncSeq[:96]) < .48 {
+		if match(x[i:], syncSeq[:96]) < .37 {
 			continue
 		}
 		// A weaker arrival can pass the short check first. Use the
 		// strongest training match within the next 6 ms.
-		start, ok := peak(x, syncSeq, i-step, i+12*step)
+		start, ok := peak(x, syncSeq, i-step, i+12*step, minTraining)
 		if !ok {
 			continue
 		}
-		// A short burst of noise can dominate the energy-weighted match.
-		// Check that phases agree across the marker with a cap on
-		// each contribution, including when the carrier is detuned.
+		// Confirm over the same 16 ms sections with equal weight per
+		// symbol. A single loud click cannot supply a full training match.
 		at := int(math.Round(start))
-		var sum, diff, prev complex128
-		for j, c := range syncSeq {
-			v := x[at+j*step] * cmplx.Conj(c)
-			v /= complex(max(1, cmplx.Abs(v)), 0)
-			sum += v
-			diff += v * cmplx.Conj(prev)
-			prev = v
-		}
-		if max(cmplx.Abs(sum), cmplx.Abs(diff)) > .22*training {
+		if correlation(x[at:], syncSeq, true) > minTraining {
 			return start, true
 		}
 	}
@@ -163,7 +164,7 @@ func acquire(x []complex128) ([]complex128, int, error) {
 		if nominal-80 > len(x) {
 			return nil, 0, errors.New("recording ended early")
 		}
-		end, locked := peak(x, ending, nominal-80, nominal+80)
+		end, locked := peak(x, ending, nominal-80, nominal+80, .43)
 		interval := (end - start) / endData
 		if !locked || pilotScore(x, start, interval) < .30 {
 			if estimate, good := pilotInterval(x, start); good {
@@ -277,7 +278,7 @@ func Receive(pcm []int16) (Frame, error) {
 		for _, v := range z[training:startData] {
 			energy += power(v)
 		}
-		if energy == 0 || best < .5*math.Sqrt(profileLen*energy) {
+		if energy == 0 || best < .33*math.Sqrt(profileLen*energy) {
 			return Frame{}, errInvalid
 		}
 	}
