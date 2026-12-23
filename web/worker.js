@@ -61,14 +61,14 @@ self.onmessage=async({data:{id,action,call="",mode="",rate=0,body}})=>{
    let input=body
    if(body instanceof Blob)input=new Uint8Array(await body.arrayBuffer())
    else if(ArrayBuffer.isView(body))input=new Uint8Array(body.buffer,body.byteOffset,body.byteLength)
-   if(action==="scan")return postMessage({id,...fries(action,call,rate,input)})
    if(action==="decode"){
     const codec=await (av1??=AV1())
     out=fries(action,call,rate,{bytes:input,decode:b=>decode(codec,b)})
    }else out=fries(action,call,rate,input)
   }
   if(out.error)throw Error(out.error)
-  const blob=out.mime?new Blob([out.data],{type:out.mime}):await picture(out.pixels)
+  if(action==="scan")return postMessage({id,offset:out.offset})
+  const blob=out.wav?new Blob([out.wav],{type:"audio/wav"}):await picture(out.pixels)
   postMessage({id,blob,info:out.info})
  }catch(e){
   postMessage({id,error:e.message})
