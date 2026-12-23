@@ -44,7 +44,7 @@ Robust sends four AV1 images in reading order, one per quadrant. Each 1.125-seco
 
 Balanced and Detailed carry two and three [DVB-S2 short frames](https://www.etsi.org/deliver/etsi_en/302300_302399/302307/01.03.01_60/en_302307v010301p.pdf) respectively, with BCH and rate-2/3 LDPC coding. Each holds 1,329 bytes. A single 32-byte header precedes the AV1 image.
 
-[Channel simulator](experiments/channel/README.md)
+[HF reception](docs/hf.md) · [Channel simulator](experiments/channel/README.md)
 
 ## Offline use from Go
 

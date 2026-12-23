@@ -4,7 +4,7 @@ A FRIES frame lasts five seconds at 2,000 baud. Each of its 10,000 symbol period
 
 ## Choosing a mode
 
-- Use Robust on fading HF paths. Each quadrant decodes independently.
+- Use Robust on [fading HF paths](hf.md). Each quadrant decodes independently.
 - Use Balanced when echoes are present but the signal is steady.
 - Use Detailed on clean, stable paths.
 
@@ -70,11 +70,7 @@ A tuning error rotates the constellation. A gain change stretches or shrinks it.
 
 After removing any residual frequency sweep, the receiver tries a 33-tap equalizer. If decoding fails, it tries a 61-tap filter for longer echoes and, if needed, fits a filter at two samples per symbol. These [extra passes](../burst/pilots.go) over the same recording explain why some frames take longer to decode.
 
-If a fade erases the end marker and too many pilots to measure clock drift, a clear Robust marker lets the receiver try the nominal symbol rate.
-
-At two samples per symbol, Balanced and Detailed first fit each half of the frame separately. If that fails, they use the same short filters as Robust. The receiver fits a new filter every 160 ms and tries to decode the picture.
-
-If data is still missing, the receiver uses the LDPC confidence estimates to reconstruct the transmitted symbols. It [estimates the echoes](../burst/echo.go) every 64 ms, subtracts the predicted signal and uses the difference to correct the symbols. It can repeat this step up to eight times on the same recording.
+On a fading path, the receiver can recover timing from the pilots and [track changing echoes](hf.md#tracking-echoes) using bit estimates from the LDPC decoder.
 
 Suppose the corrected point lands at I = +1.9, Q = +3 in the diagram’s units.
 
