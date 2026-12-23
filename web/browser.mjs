@@ -42,7 +42,7 @@ try{
  await page.goto(url)
  assert.equal(await page.getAttribute("html","lang"),"es")
  assert.equal(await page.textContent("#upload"),"Abrir foto")
- assert.equal(await page.textContent("#mode option:checked"),"Detallado · 64-QAM")
+ assert.equal(await page.textContent("#mode option:checked"),"Equilibrado · 16-QAM")
  const untranslated=await page.evaluate(messages=>messages.filter(message=>{
   const key=message[0].toUpperCase()+message.slice(1)
   return translate(key)===key
@@ -54,8 +54,8 @@ try{
  await page.reload()
  assert.equal(await page.getAttribute("html","lang"),"en")
  await page.waitForFunction(()=>document.getElementById("original").naturalWidth===640)
- assert.equal(await page.inputValue("#mode"),"detailed")
- assert.equal(await page.textContent("#mode option:checked"),"Detailed · 64-QAM")
+ assert.equal(await page.inputValue("#mode"),"balanced")
+ assert.equal(await page.textContent("#mode option:checked"),"Balanced · 16-QAM")
  await page.setInputFiles("#wav",dir+"/native.wav")
  await received("N0CALL")
  const match=await page.evaluate(async()=>{

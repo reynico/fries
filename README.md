@@ -26,7 +26,7 @@ Your callsign travels with every image. On photos it appears only if you include
 | Balanced | 16-QAM | 2,626 bytes | 512 × 384 |
 | Detailed | 64-QAM | 3,955 bytes | 640 × 480 |
 
-Use **Detailed** (the default) for clean signals and **Robust** for fading links. FRIES fits the photo within 640 × 480, preserving its aspect ratio. If the encoded image exceeds the byte limit, FRIES tries the target size or smaller.
+Balanced is the default. Use Detailed for clean signals and Robust for fading links. FRIES fits the photo within 640 × 480, preserving its aspect ratio. If the encoded image exceeds the byte limit, FRIES tries the target size or smaller.
 
 ## Receive
 
