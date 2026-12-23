@@ -1,5 +1,5 @@
 const cacheName="fries-BUILD_HASH"
-const assets=["/","/language.js","/radio.js","/worker.js","/capture.js","/wasm_exec.js","/fries.wasm",
+const assets=["/","/language.js","/radio.js","/worker.js","/capture.js","/caption.js","/wasm_exec.js","/fries.wasm",
               "/av1.js","/av1.wasm"]
 
 self.oninstall=event=>event.waitUntil((async()=>{

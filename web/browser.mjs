@@ -187,11 +187,11 @@ try{
   const db=await page.evaluate(async()=>{
    const img=document.getElementById("received")
    await img.decode()
-   const src=await sourceImage()
-   const {width:w,height:h}=src
+   const src=document.getElementById("original")
+   const w=640,h=Math.round(w*src.naturalHeight/src.naturalWidth)
    const ctx=new OffscreenCanvas(w,h).getContext("2d")
-   ctx.drawImage(src,0,0)
-   src.close()
+   ctx.imageSmoothingQuality="high"
+   ctx.drawImage(src,0,0,w,h)
    const want=ctx.getImageData(0,0,w,h).data
    ctx.drawImage(img,-Math.floor((640-w)/2),-Math.floor((480-h)/2))
    const got=ctx.getImageData(0,0,w,h).data
@@ -213,8 +213,12 @@ try{
    img.data[i+3]=255
   }
   ctx.putImageData(img,0,0)
-  await openPhoto(await canvas.convertToBlob({type:"image/jpeg"}))
+  const jpeg=await canvas.convertToBlob({type:"image/jpeg"})
+  const dataTransfer=new DataTransfer()
+  dataTransfer.items.add(new File([jpeg],"portrait.jpg",{type:"image/jpeg"}))
+  document.getElementById("drop").dispatchEvent(new DragEvent("drop",{dataTransfer}))
  })
+ await page.waitForFunction(()=>document.getElementById("original").naturalWidth===500)
  await page.fill("#call","test/p")
  for(const mode of ["fast","balanced","robust"]){
   await page.selectOption("#mode",mode)
