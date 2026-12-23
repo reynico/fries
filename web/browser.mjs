@@ -156,6 +156,31 @@ try{
  assert.ok(await page.isHidden("#caption"))
  assert.ok(await page.isHidden("#save"))
 
+ // Check the browser AV1 encoder against the same quality floors as TestCoffee.
+ await page.setInputFiles("#photo","../picture/testdata/coffee.png")
+ await page.waitForSelector("#bars")
+ for(const [mode,floor] of [["robust",22],["balanced",23],["fast",25]]){
+  await page.selectOption("#mode",mode)
+  await page.click("#run")
+  await received("N0CALL")
+  const db=await page.evaluate(async()=>{
+   const img=document.getElementById("received")
+   await img.decode()
+   const src=await sourceImage()
+   const {width:w,height:h}=src
+   const ctx=new OffscreenCanvas(w,h).getContext("2d")
+   ctx.drawImage(src,0,0)
+   src.close()
+   const want=ctx.getImageData(0,0,w,h).data
+   ctx.drawImage(img,-Math.floor((640-w)/2),-Math.floor((480-h)/2))
+   const got=ctx.getImageData(0,0,w,h).data
+   let sum=0
+   for(let i=0;i<got.length;i++)sum+=(got[i]-want[i])**2
+   return 10*Math.log10(255**2*3*w*h/sum)
+  })
+  assert.ok(db>=floor,mode+" coffee PSNR "+db.toFixed(1)+" dB")
+ }
+
  // A noisy portrait forces the encoder to trade resolution for file size.
  await page.evaluate(async()=>{
   const canvas=new OffscreenCanvas(500,800),ctx=canvas.getContext("2d")
