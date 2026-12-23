@@ -10,8 +10,9 @@ import (
 // If a 64-QAM image fits in the first codeword, the other two encode
 // only zeros. Interleaving and whitening turn them into known bits on
 // both axes throughout the frame. Use these to track a moving audio path.
-func decodePadded(raw []complex128) (Frame, error) {
+func decodePadded(raw []complex128, omega float64) (Frame, error) {
 	x := fractionalSamples(raw, 70)
+	correctCarrier(x, omega/2)
 	limit := fec.Bytes * 8
 	axes, ref := paddingReference(limit)
 	target := ref

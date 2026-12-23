@@ -232,6 +232,12 @@ func trackPilots(raw, ref []complex128, omega float64) []complex128 {
 	return x
 }
 
+func correctCarrier(x []complex128, radiansPerSample float64) {
+	for i := range x {
+		x[i] *= cmplx.Rect(1, -radiansPerSample*float64(i))
+	}
+}
+
 func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omega float64) (Frame, error) {
 	x := fractionalSamples(raw, 300) // 75 ms on either side
 	target := make([]complex128, len(x))
@@ -251,9 +257,7 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 			return f, nil
 		}
 	}
-	for i := range x {
-		x[i] *= cmplx.Rect(1, -omega*float64(i)/2)
-	}
+	correctCarrier(x, omega/2)
 	z := filterBlocks(x, target, 22, 320, 2, .06)
 	for pass := 0; ; pass++ {
 		metrics := softBits(mode, z)
@@ -277,10 +281,7 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 }
 
 func (partial *Frame) decodeSteady(x, target []complex128, mode Profile) (Frame, error) {
-	drift := fractionalDrift(x, target)
-	for i := range x {
-		x[i] *= cmplx.Rect(1, -drift*float64(i))
-	}
+	correctCarrier(x, fractionalDrift(x, target))
 	metrics := softBits(mode, filterFractional(x, target))
 	f, err := partial.parse(mode, metrics)
 	if err == nil {

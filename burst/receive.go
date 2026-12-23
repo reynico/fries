@@ -308,7 +308,7 @@ func Receive(pcm []int16) (Frame, error) {
 			return f, nil
 		}
 		if mode == QAM64 {
-			return decodePadded(x[start:])
+			return decodePadded(x[start:], omega)
 		}
 	}
 	if partial.Call != "" {

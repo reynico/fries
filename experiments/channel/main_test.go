@@ -51,6 +51,22 @@ func TestNoisyFade(t *testing.T) {
 	}
 }
 
+func TestDetunedShortImage(t *testing.T) {
+	// A single codeword carries the image. The other two contain padding.
+	sent := burst.Frame{Mode: burst.QAM64, Call: "TEST", Payload: make([]byte, 860)}
+	rand.New(rand.NewSource(27)).Read(sent.Payload)
+	pcm, err := burst.Transmit(sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, offset := range []float64{9, -15} {
+		p := path{offset: offset, snr: 9, echo: .15}
+		if got, err := burst.Receive(p.play(pcm, 27)); err != nil || !reflect.DeepEqual(got, sent) {
+			t.Errorf("lost short 64-QAM image at %g Hz offset", offset)
+		}
+	}
+}
+
 func TestReplay(t *testing.T) {
 	// Use the full payload so padding cannot repair the dropout below.
 	x, err := burst.Transmit(burst.Frame{Mode: burst.QAM64, Call: "TEST", Payload: bytes.Repeat([]byte{0x53}, burst.QAM64.Capacity())})

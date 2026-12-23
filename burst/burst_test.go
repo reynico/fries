@@ -263,7 +263,7 @@ func TestPaddingLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := decodePadded(downconvert(x)[leader:]); err == nil {
+	if _, err := decodePadded(downconvert(x)[leader:], 0); err == nil {
 		t.Fatal("accepted a payload beyond the padding estimate")
 	}
 }
