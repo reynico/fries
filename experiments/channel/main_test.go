@@ -122,3 +122,34 @@ func testFadingEcho(t *testing.T, noise float64, first, second int) {
 		t.Fatalf("lost or changed a quadrant at delays %d, %d with noise level %g", first, second, noise)
 	}
 }
+
+func TestQAMFadingEcho(t *testing.T) {
+	// One echo arrives 2 ms late and drifts half a cycle per second.
+	const delay = burst.Rate / 500
+	for _, tc := range []struct {
+		mode  burst.Profile
+		noise float64
+	}{{burst.QAM16, 1000}, {burst.QAM64, 550}} {
+		rng := rand.New(rand.NewSource(720))
+		want := burst.Frame{Mode: tc.mode, Call: "TEST", Payload: make([]byte, tc.mode.Capacity())}
+		rng.Read(want.Payload)
+		pcm, err := burst.Transmit(want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		x := make([]float64, len(pcm))
+		for i, v := range pcm {
+			x[i] = float64(v)
+		}
+		direct, echo := shift(x, 22, 0), shift(x, 22.5, 0)
+		for i, v := range direct {
+			if i >= delay {
+				v += .5 * echo[i-delay]
+			}
+			pcm[i] = int16(.55*v + tc.noise*rng.NormFloat64())
+		}
+		if got, err := burst.Receive(pcm); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("mode %d failed with fading echo: %v", tc.mode, err)
+		}
+	}
+}

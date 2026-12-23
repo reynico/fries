@@ -5,16 +5,25 @@ import (
 	"math/cmplx"
 )
 
-// Reconstruct QPSK at two samples per symbol. Keep the pilots exact.
-// An uncertain LDPC decision contributes less to the channel estimate.
-func estimateQPSK(target []complex128, metrics []float64) {
+// Estimate each axis from the LDPC log odds, keeping the pilots exact.
+// In Gray order each binary sign is the product of the signs up to that bit.
+func estimateSymbols(mode Profile, target []complex128, metrics []float64) {
 	rand := sequence(whiteningSeed)
-	order := bitOrder[QPSK]
+	order := bitOrder[mode]
+	n := formats[mode].bitsPerAxis
+	scale := mode.axis(0) / float64((int(1)<<n)-1)
 	axis := func() float64 {
-		m := metrics[order[0]]
-		order = order[1:]
-		// The mean of a +/-1 bit is tanh of half its log odds.
-		return QPSK.axis(rand.next()&1) * math.Tanh(.5*m)
+		sign, value := 1., 0.
+		for range n {
+			m := metrics[order[0]]
+			order = order[1:]
+			if rand.next()&1 != 0 {
+				m = -m
+			}
+			sign *= math.Tanh(.5 * m)
+			value = 2*value + sign
+		}
+		return scale * value
 	}
 	for k := startData; k < endData; k += groupLen {
 		for j := 1; j < groupLen; j++ {

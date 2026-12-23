@@ -3,6 +3,7 @@ package burst
 import (
 	"math"
 	"math/cmplx"
+	"slices"
 )
 
 // Estimate the inverse channel from neighboring known symbols with a
@@ -158,30 +159,37 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 	for i, v := range ref {
 		target[2*i] = v
 	}
-	// Use the training offset at two samples per symbol on fading paths.
-	drift := omega / 2
+	// For QAM, try the longer fit first. Keep the original samples and
+	// pilots for the short filters if the channel changes within a frame.
 	if mode != QPSK {
-		drift = fractionalDrift(x, target)
+		if f, err := partial.decodeSteady(slices.Clone(x), slices.Clone(target), mode); err == nil {
+			return f, nil
+		}
 	}
+	for i := range x {
+		x[i] *= cmplx.Rect(1, -omega*float64(i)/2)
+	}
+	z := filterBlocks(x, target, 22, 320, 2, .06)
+	for pass := 0; ; pass++ {
+		metrics := softBits(mode, z)
+		if mode == QPSK {
+			useTilePadding(metrics)
+		}
+		f, err := partial.parse(mode, metrics)
+		if err == nil || pass == 8 {
+			return f, err
+		}
+		// LDPC updates the bit estimates in place, even if a CRC failed.
+		estimateSymbols(mode, target, metrics)
+		z = cancelEchoes(x, target)
+	}
+}
+
+func (partial *Frame) decodeSteady(x, target []complex128, mode Profile) (Frame, error) {
+	drift := fractionalDrift(x, target)
 	for i := range x {
 		x[i] *= cmplx.Rect(1, -drift*float64(i))
 	}
-
-	if mode == QPSK {
-		z := filterBlocks(x, target, 22, 320, 2, .06)
-		for pass := 0; ; pass++ {
-			metrics := softBits(mode, z)
-			useTilePadding(metrics)
-			f, err := partial.parseTiles(metrics)
-			if err == nil || pass == 8 {
-				return f, err
-			}
-			// LDPC updates the bit estimates in place, even if a CRC failed.
-			estimateQPSK(target, metrics)
-			z = cancelEchoes(x, target)
-		}
-	}
-
 	metrics := softBits(mode, filterFractional(x, target))
 	f, err := partial.parse(mode, metrics)
 	if err == nil {

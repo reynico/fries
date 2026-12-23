@@ -72,7 +72,9 @@ After removing any residual frequency sweep, the receiver tries a 33-tap equaliz
 
 If a fade erases the end marker and too many pilots to measure clock drift, a clear Robust marker lets the receiver try the nominal symbol rate.
 
-Robust first fits a filter every 160 ms. If a quadrant fails, the receiver uses the LDPC confidence estimates to reconstruct the transmitted symbols. It [estimates the echoes](../burst/echo.go) every 64 ms, subtracts the predicted signal and uses the difference to correct the symbols. It does this up to eight times within the same frame. Each quadrant still needs a valid CRC.
+At two samples per symbol, Balanced and Detailed first fit each half of the frame separately. If that fails, they use the same short filters as Robust. The receiver fits a new filter every 160 ms and tries to decode the picture.
+
+If data is still missing, the receiver uses the LDPC confidence estimates to reconstruct the transmitted symbols. It [estimates the echoes](../burst/echo.go) every 64 ms, subtracts the predicted signal and uses the difference to correct the symbols. It can repeat this step up to eight times on the same recording.
 
 Suppose the corrected point lands at I = +1.9, Q = +3 in the diagram’s units.
 
