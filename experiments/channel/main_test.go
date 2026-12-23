@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"math/rand"
+	"reflect"
 	"testing"
 
 	"github.com/reynico/fries/burst"
@@ -71,5 +73,43 @@ func TestReplay(t *testing.T) {
 	out.Reset()
 	if err := replay(bytes.NewReader(burst.WAV(x[:1000])), &out, p, 31); err == nil || out.Len() != 0 {
 		t.Fatal("accepted short input")
+	}
+}
+
+func TestFadingEcho(t *testing.T) {
+	// Three arrivals. One drifts 0.7 Hz relative to the others.
+	want := burst.Frame{Mode: burst.QPSK, Call: "TEST"}
+	rng := rand.New(rand.NewSource(42))
+	for i := range want.Tiles {
+		want.Tiles[i] = make([]byte, burst.TileCapacity)
+		rng.Read(want.Tiles[i])
+	}
+	pcm, err := burst.Transmit(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := make([]float64, len(pcm))
+	for i, v := range pcm {
+		x[i] = float64(v)
+	}
+	a, b := shift(x, 13, 0), shift(x, 13.7, 0)
+	for i, v := range a {
+		if i >= 17 {
+			v += .95 * b[i-17]
+		}
+		if i >= 37 {
+			v += .75 * a[i-37]
+		}
+		pcm[i] = int16(.43*v + 700*rng.NormFloat64())
+	}
+	if start, ok := burst.FrameStart(pcm[:burst.Rate/2]); !ok || start < -1 || start > 1 {
+		t.Fatalf("frame start %d, locked %v", start, ok)
+	}
+	got, err := burst.Receive(pcm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatal("lost or changed a quadrant")
 	}
 }

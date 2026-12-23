@@ -29,20 +29,24 @@ func downconvert(pcm []int16) []complex128 {
 	return y
 }
 
-// Coherent matching helps on acoustically filtered audio. Differential
-// matching also works when a tuning offset rotates the phase.
+// Sum the training correlation in 16 ms sections. A tuning offset can
+// rotate the phase several times over the full 160 ms sequence.
 func match(x, seq []complex128) float64 {
 	var sum, diff, prev complex128
-	var energy float64
+	var energy, coherent float64
 	for i, c := range seq {
 		v := x[i*step] * cmplx.Conj(c)
 		sum += v
+		if len(seq) > trailer && i%32 == 31 {
+			coherent += cmplx.Abs(sum)
+			sum = 0
+		}
 		diff += v * cmplx.Conj(prev)
 		energy += power(v)
 		prev = v
 	}
 	energy++
-	return max(cmplx.Abs(diff)/energy, math.Sqrt(power(sum)/(energy*float64(len(seq)))))
+	return max(cmplx.Abs(diff)/energy, (coherent+cmplx.Abs(sum))/math.Sqrt(energy*float64(len(seq))))
 }
 
 func peak(x, seq []complex128, lo, hi int) (float64, bool) {
@@ -176,7 +180,8 @@ func acquire(x []complex128) ([]complex128, int, error) {
 	}
 }
 
-func equalize(z []complex128) []complex128 {
+// Return the equalized symbols and the carrier offset in radians per symbol.
+func equalize(z []complex128) ([]complex128, float64) {
 	var ref [training]complex128
 	for i, v := range syncSeq {
 		ref[i] = z[i] * cmplx.Conj(v)
@@ -196,7 +201,7 @@ func equalize(z []complex128) []complex128 {
 	}
 	gain /= training
 	if cmplx.Abs(gain) < 1 {
-		return nil
+		return nil, 0
 	}
 	for i := range z {
 		z[i] *= cmplx.Rect(1, -omega*float64(i)) / gain
@@ -229,7 +234,7 @@ func equalize(z []complex128) []complex128 {
 	for i := mid; i < count-mid; i++ {
 		out[i] = apply(i)
 	}
-	return out
+	return out, omega
 }
 
 // Receive needs only the recorded audio. It identifies the mode on air.
@@ -242,7 +247,7 @@ func Receive(pcm []int16) (Frame, error) {
 	if err != nil {
 		return Frame{}, err
 	}
-	z := equalize(samples)
+	z, omega := equalize(samples)
 	if z == nil {
 		return Frame{}, errInvalid
 	}
@@ -264,7 +269,7 @@ func Receive(pcm []int16) (Frame, error) {
 		for _, v := range z[training:startData] {
 			energy += power(v)
 		}
-		if mode != QAM64 || best < .5*math.Sqrt(profileLen*energy) {
+		if energy == 0 || best < .5*math.Sqrt(profileLen*energy) {
 			return Frame{}, errInvalid
 		}
 	}
@@ -287,7 +292,7 @@ func Receive(pcm []int16) (Frame, error) {
 		}
 	}
 	if len(x)-start >= count*step {
-		if f, err := partial.decodeFractional(x[start:], ref, mode); err == nil {
+		if f, err := partial.decodeFractional(x[start:], ref, mode, omega); err == nil {
 			return f, nil
 		}
 		if mode == QAM64 {

@@ -152,34 +152,30 @@ func fractionalSamples(raw []complex128, radius int) []complex128 {
 	return x
 }
 
-func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile) (Frame, error) {
+func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omega float64) (Frame, error) {
 	x := fractionalSamples(raw, 300) // 75 ms on either side
-	// Remove slow phase drift between the outer thirds of the frame.
 	target := make([]complex128, len(x))
 	for i, v := range ref {
 		target[2*i] = v
 	}
-	mean := func(lo, hi int) (complex128, float64) {
-		var gain complex128
-		var pos, n int
-		for i := lo; i < hi; i++ {
-			if target[i] != 0 {
-				gain += x[i] * cmplx.Conj(target[i])
-				pos += i
-				n++
-			}
-		}
-		return gain, float64(pos) / float64(n)
+	// Use the training offset at two samples per symbol on fading paths.
+	drift := omega / 2
+	if mode != QPSK {
+		drift = fractionalDrift(x, target)
 	}
-	early, t0 := mean(0, len(x)/3)
-	late, t1 := mean(2*len(x)/3, len(x))
-	drift := cmplx.Phase(late*cmplx.Conj(early)) / (t1 - t0)
 	for i := range x {
 		x[i] *= cmplx.Rect(1, -drift*float64(i))
 	}
 
-	z := filterFractional(x, target)
-	metrics := softBits(mode, z)
+	demodulate := func(block int) []float64 {
+		if mode != QPSK {
+			return softBits(mode, filterFractional(x, target))
+		}
+		// Refit every 200 ms, then every 125 ms with the extra symbol estimates.
+		z := filterBlocks(x, target, 20, block, 2, .005)
+		return softBits(mode, z)
+	}
+	metrics := demodulate(400)
 	f, err := partial.parse(mode, metrics)
 	if err == nil {
 		return f, nil
@@ -197,8 +193,26 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile) (Fra
 	for i, v := range symbols(mode, bits) {
 		target[2*i] = v
 	}
-	z = filterFractional(x, target)
-	return partial.parse(mode, softBits(mode, z))
+	return partial.parse(mode, demodulate(250))
+}
+
+// Estimate slow phase drift between the outer thirds of the frame.
+func fractionalDrift(x, target []complex128) float64 {
+	mean := func(lo, hi int) (complex128, float64) {
+		var gain complex128
+		var pos, n int
+		for i := lo; i < hi; i++ {
+			if target[i] != 0 {
+				gain += x[i] * cmplx.Conj(target[i])
+				pos += i
+				n++
+			}
+		}
+		return gain, float64(pos) / float64(n)
+	}
+	early, t0 := mean(0, len(x)/3)
+	late, t1 := mean(2*len(x)/3, len(x))
+	return cmplx.Phase(late*cmplx.Conj(early)) / (t1 - t0)
 }
 
 // Fit each half separately and blend over the shared 750 ms.

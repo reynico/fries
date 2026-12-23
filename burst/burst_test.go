@@ -215,17 +215,19 @@ func TestTileChecks(t *testing.T) {
 }
 
 func TestQuietMarker(t *testing.T) {
-	f := Frame{Mode: QAM64, Call: "TEST", Payload: []byte("marker")}
-	x, err := Transmit(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := leader + training*step; i < leader+startData*step; i++ {
-		x[i] /= 3
-	}
-	got, err := Receive(x)
-	if err != nil || !bytes.Equal(got.Payload, f.Payload) {
-		t.Fatal("lost quiet marker", err)
+	for _, mode := range profiles {
+		sent := fullFrame(mode)
+		x, err := Transmit(sent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := leader + training*step; i < leader+startData*step; i++ {
+			x[i] /= 3
+		}
+		got, err := Receive(x)
+		if err != nil || !reflect.DeepEqual(got, sent) {
+			t.Fatal(mode, "lost quiet marker", err)
+		}
 	}
 }
 
