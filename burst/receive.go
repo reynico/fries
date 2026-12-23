@@ -167,9 +167,15 @@ func acquire(x []complex128) ([]complex128, int, error) {
 			if estimate, good := pilotInterval(x, start); good {
 				interval = estimate
 			} else if !locked {
-				err = errors.New("lost frame timing")
-				from = int(start) + training*step
-				continue
+				// A fade can erase the trailer and most pilots. With a clear
+				// Robust marker, try nominal timing for the surviving slots.
+				at := int(math.Round(start)) + training*step
+				if match(x[at:], marker(QPSK)) < .43 {
+					err = errors.New("lost frame timing")
+					from = int(start) + training*step
+					continue
+				}
+				interval = step
 			}
 		}
 		z := make([]complex128, count)

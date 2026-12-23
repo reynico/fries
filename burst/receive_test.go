@@ -112,6 +112,28 @@ func TestDamagedMarkers(t *testing.T) {
 	}
 }
 
+func TestLostTrailerAndPilots(t *testing.T) {
+	sent := fullFrame(QPSK)
+	pcm, err := Transmit(sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Replace the last three slots and the end marker with noise.
+	firstEnd := leader + (startData+groups*groupLen/4)*step
+	rng := rand.New(rand.NewSource(72))
+	for i := firstEnd; i < len(pcm); i++ {
+		pcm[i] = int16(rng.Intn(60001) - 30000)
+	}
+	got, err := Receive(pcm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clear(sent.Tiles[1:])
+	if !reflect.DeepEqual(got, sent) {
+		t.Fatal("expected only the first quadrant")
+	}
+}
+
 func TestAcquisitionHints(t *testing.T) {
 	x, err := Transmit(fullFrame(QPSK))
 	if err != nil {
