@@ -84,3 +84,15 @@ func (partial *Frame) parseTiles(metrics []float64) (Frame, error) {
 	}
 	return *partial, nil
 }
+
+// On the fallback pass, use likely zero padding as extra LDPC evidence.
+// Exclude each tile's header, CRC and parity bits.
+func useTilePadding(metrics []float64) {
+	for len(metrics) > 0 {
+		payload := metrics[tileHeader*8 : tileEnd*8]
+		for i := paddingStart(payload); i < len(payload); i++ {
+			payload[i] = 100
+		}
+		metrics = metrics[fec.TileBits:]
+	}
+}

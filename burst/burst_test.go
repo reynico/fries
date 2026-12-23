@@ -267,3 +267,29 @@ func TestPaddingLimit(t *testing.T) {
 		t.Fatal("accepted a payload beyond the padding estimate")
 	}
 }
+
+func TestTilePadding(t *testing.T) {
+	f := fullFrame(QPSK)
+	for i := range 4 {
+		f.Tiles[i] = f.Tiles[i][:110+i*8]
+	}
+	bits, err := f.encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := rand.New(rand.NewSource(7))
+	metrics := make([]float64, len(bits))
+	for i, b := range bits {
+		metrics[i] = 1 - 2*float64(b) + .82*r.NormFloat64()
+	}
+	var partial Frame
+	if _, err := partial.parse(QPSK, append([]float64(nil), metrics...)); err == nil {
+		t.Fatal("expected uncorrectable errors without padding")
+	}
+	useTilePadding(metrics)
+	partial = Frame{}
+	got, err := partial.parse(QPSK, metrics)
+	if err != nil || !reflect.DeepEqual(got, f) {
+		t.Fatal("lost padded tile", err)
+	}
+}

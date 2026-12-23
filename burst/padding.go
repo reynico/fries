@@ -39,7 +39,7 @@ func decodePadded(raw []complex128) (Frame, error) {
 		weights := paddingWeights(z, ref, axes)
 		metrics := demap(QAM64, z, weights, axes)
 		if pass == 0 {
-			if cut := paddingStart(metrics); cut < limit {
+			if cut := header*8 + paddingStart(metrics[header*8:limit]); cut < limit {
 				limit = cut
 				axes, ref = paddingReference(limit)
 				target = ref
@@ -63,12 +63,12 @@ func decodePadded(raw []complex128) (Frame, error) {
 	return Frame{}, errInvalid
 }
 
-// Search only the systematic data, never the header or parity. A suffix
-// needs more than two zeros per one. Leave 16 bytes of uncertainty.
+// Search the payload for a suffix with more than two zeros per one.
+// Leave 16 bytes of uncertainty at the boundary.
 func paddingStart(metrics []float64) int {
-	const end = fec.Bytes * 8
+	end := len(metrics)
 	score, best, cut := 0, 0, end
-	for i := end - 1; i >= 8*header; i-- {
+	for i := end - 1; i >= 0; i-- {
 		if metrics[i] < 0 {
 			score -= 2
 		} else {

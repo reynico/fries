@@ -173,7 +173,9 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 		}
 		// Refit every 200 ms, then every 125 ms with the extra symbol estimates.
 		z := filterBlocks(x, target, 20, block, 2, .005)
-		return softBits(mode, z)
+		metrics := softBits(mode, z)
+		useTilePadding(metrics)
+		return metrics
 	}
 	metrics := demodulate(400)
 	f, err := partial.parse(mode, metrics)
