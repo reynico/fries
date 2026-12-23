@@ -123,7 +123,9 @@ func findStart(x []complex128, from int) (float64, bool) {
 		if match(x[i:], syncSeq[:96]) < .48 {
 			continue
 		}
-		start, ok := peak(x, syncSeq, i-step, i+step)
+		// A weaker arrival can pass the short check first. Use the
+		// strongest training match within the next 6 ms.
+		start, ok := peak(x, syncSeq, i-step, i+12*step)
 		if !ok {
 			continue
 		}

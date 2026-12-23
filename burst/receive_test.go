@@ -46,6 +46,25 @@ func TestFrameStart(t *testing.T) {
 	}
 }
 
+func TestFrameStartEcho(t *testing.T) {
+	pcm, err := Transmit(fullFrame(QPSK))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The early copy is strong enough to trigger the short sync check.
+	const delay = 43
+	for i := len(pcm) - 1; i >= 0; i-- {
+		v := int(pcm[i]) * 3 / 8
+		if i >= delay {
+			v += int(pcm[i-delay]) / 2
+		}
+		pcm[i] = int16(v)
+	}
+	if got, ok := FrameStart(pcm[:Rate/2]); !ok || got != delay {
+		t.Fatalf("start %d, locked %v, want %d", got, ok, delay)
+	}
+}
+
 func TestScanTransients(t *testing.T) {
 	// Starting or muting the microphone can produce isolated clicks at
 	// the edges of a quiet section.
