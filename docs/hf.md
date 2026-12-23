@@ -32,6 +32,8 @@ Even when the [LDPC decoder](fec.md#ldpc) cannot repair a block, it reports how 
 
 Every 64 ms the receiver [estimates the echoes](../burst/echo.go) from up to 180 ms of nearby audio. It subtracts the predicted signal and uses the difference to correct the symbols. It can repeat this calculation up to eight times on the same recording.
 
+If Balanced or Detailed still fails, the receiver tries a longer fit. It updates the filter every 320 ms using the pilots, then every 240 ms using the estimated data as well. Averaging over more symbols helps separate nearby QAM levels when the path changes slowly.
+
 Robust uses [likely zero padding](fec.md#robust-mode) as extra evidence and keeps [verified quadrants](../burst/tiles.go) across passes. Each quadrant must pass its own checksum and carry the same callsign as the others. Missing quadrants stay black. Balanced and Detailed require a checksum for the whole picture. FRIES never combines separate transmissions.
 
 ## Receiver messages

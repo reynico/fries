@@ -176,8 +176,14 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 			useTilePadding(metrics)
 		}
 		f, err := partial.parse(mode, metrics)
-		if err == nil || pass == 8 {
-			return f, err
+		if err == nil {
+			return f, nil
+		}
+		if pass == 8 {
+			if mode == QPSK {
+				return f, err
+			}
+			return partial.decodeSlowQAM(x, ref, mode)
 		}
 		// LDPC updates the bit estimates in place, even if a CRC failed.
 		estimateSymbols(mode, target, metrics)
@@ -205,6 +211,30 @@ func (partial *Frame) decodeSteady(x, target []complex128, mode Profile) (Frame,
 		target[2*i] = v
 	}
 	return partial.parse(mode, softBits(mode, filterFractional(x, target)))
+}
+
+// On steadier QAM paths, average more pilots to resolve close levels.
+// Start from the known symbols, then refit with soft data estimates.
+func (partial *Frame) decodeSlowQAM(x, ref []complex128, mode Profile) (Frame, error) {
+	target := make([]complex128, len(x))
+	for i, v := range ref {
+		target[2*i] = v
+	}
+	z := filterBlocks(x, target, 22, 640, 2, .008)
+	for pass := 0; ; pass++ {
+		var total float64
+		for k := startData; k < endData; k++ {
+			total += power(z[k])
+		}
+		normalizePower(z, total)
+		metrics := softBits(mode, z)
+		f, err := partial.parse(mode, metrics)
+		if err == nil || pass == 4 {
+			return f, err
+		}
+		estimateSymbols(mode, target, metrics)
+		z = filterBlocks(x, target, 16, 480, 2, .004)
+	}
 }
 
 // Estimate slow phase drift between the outer thirds of the frame.
@@ -244,10 +274,14 @@ func filterFractional(x, target []complex128) []complex128 {
 		}
 		total += power(z[k])
 	}
-	// Regularization reduces gain. Restore unit mean power before demapping.
+	normalizePower(z, total)
+	return z
+}
+
+// Regularization reduces gain. Restore unit mean power before demapping.
+func normalizePower(z []complex128, total float64) {
 	scale := complex(math.Sqrt(float64(endData-startData)/max(total, 1e-12)), 0)
 	for k := startData; k < endData; k++ {
 		z[k] *= scale
 	}
-	return z
 }

@@ -124,13 +124,18 @@ func testFadingEcho(t *testing.T, noise float64, first, second int) {
 }
 
 func TestQAMFadingEcho(t *testing.T) {
-	// One echo arrives 2 ms late and drifts half a cycle per second.
+	// The echo arrives 2 ms late. The last case has slower fading and more noise.
 	const delay = burst.Rate / 500
 	for _, tc := range []struct {
-		mode  burst.Profile
-		noise float64
-	}{{burst.QAM16, 1000}, {burst.QAM64, 550}} {
-		rng := rand.New(rand.NewSource(720))
+		mode               burst.Profile
+		seed               int64
+		gain, drift, noise float64
+	}{
+		{burst.QAM16, 720, .5, .5, 1000},
+		{burst.QAM64, 720, .5, .5, 550},
+		{burst.QAM64, 410, .4, .2, 1050},
+	} {
+		rng := rand.New(rand.NewSource(tc.seed))
 		want := burst.Frame{Mode: tc.mode, Call: "TEST", Payload: make([]byte, tc.mode.Capacity())}
 		rng.Read(want.Payload)
 		pcm, err := burst.Transmit(want)
@@ -141,15 +146,15 @@ func TestQAMFadingEcho(t *testing.T) {
 		for i, v := range pcm {
 			x[i] = float64(v)
 		}
-		direct, echo := shift(x, 22, 0), shift(x, 22.5, 0)
+		direct, echo := shift(x, 22, 0), shift(x, 22+tc.drift, 0)
 		for i, v := range direct {
 			if i >= delay {
-				v += .5 * echo[i-delay]
+				v += tc.gain * echo[i-delay]
 			}
 			pcm[i] = int16(.55*v + tc.noise*rng.NormFloat64())
 		}
 		if got, err := burst.Receive(pcm); err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("mode %d failed with fading echo: %v", tc.mode, err)
+			t.Errorf("mode %d failed with %g Hz echo drift: %v", tc.mode, tc.drift, err)
 		}
 	}
 }
