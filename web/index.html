@@ -14,6 +14,12 @@ header{margin-bottom:22px;padding-bottom:21px;border-bottom:1px solid var(--line
 h1,h2,p{margin:0}
 h1{color:var(--mint);font-size:clamp(30px,4vw,38px);font-style:italic;font-weight:900;letter-spacing:-.035em;line-height:1.1}
 header p{margin-top:4px}
+#help{padding:5px 10px;font-size:14px;color:var(--mint);background:transparent;border-color:var(--line)}
+#help:hover{border-color:var(--mint)}
+#guide{max-width:460px;padding:20px}
+#guide ol{margin:6px 0 18px;padding-left:22px}
+#guide li+li{margin-top:5px}
+#guide li::marker{color:var(--mint)}
 footer{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);gap:6px 16px;color:var(--dim);font-size:13px}
 #language{display:flex;gap:2px}
 #language button{padding:5px 8px;color:var(--dim);background:transparent}
@@ -83,14 +89,14 @@ dialog .row{justify-content:flex-end}
 @container(300px <= width <= 510px){.rx-actions:has(#export:not([hidden])){display:grid;grid-template-columns:1fr 1fr}}
 @media(max-width:800px){main{grid-template-columns:1fr}body{padding:18px 12px}article{padding:13px}header{margin-bottom:14px;padding-bottom:14px}button,main a{font-size:14px}}
 @media(max-width:840px){
- header .row{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto}
+ header>.row{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto}
  label{display:grid;gap:4px}
  #call{width:100%;min-width:0}
 }
 </style>
 <header>
 <div>
-<h1>FRIES</h1>
+<div class="row"><h1>FRIES</h1><button id="help" aria-haspopup="dialog">Help</button></div>
 <p>Five-second Radio Image Exchange System</p>
 </div>
 <div class="row">
@@ -147,6 +153,21 @@ dialog .row{justify-content:flex-end}
 <p id="storageWarning" hidden></p>
 <div id="gallery"></div>
 </div>
+<dialog id="guide" aria-label="Help">
+<h2>Transmit</h2>
+<ol>
+<li>Enter your callsign and open a photo.</li>
+<li>Select “Encode and test WAV”.</li>
+<li>Hold PTT while you play the full clip into the radio’s microphone.</li>
+</ol>
+<h2>Receive</h2>
+<ol>
+<li>Place your microphone near the radio’s speaker.</li>
+<li>Before the signal starts, select “Continual mode” and allow microphone access.</li>
+<li>Look for the image under “Received images”.</li>
+</ol>
+<form method="dialog" class="row"><button autofocus>Close</button></form>
+</dialog>
 <dialog id="viewer" aria-labelledby="viewerTitle">
 <section><h2 id="viewerTitle"></h2><small id="viewerTime"></small></section>
 <img id="viewed" alt="Received image">
@@ -168,6 +189,7 @@ import {captionEditor} from "./caption.js"
 import {receiver} from "./receiver.js"
 
 const el=id=>document.getElementById(id)
+el("help").onclick=()=>el("guide").showModal()
 const controls=document.querySelectorAll("input,select,article button,#clearHistory")
 function busy(on){
  controls.forEach(c=>c.disabled=on)

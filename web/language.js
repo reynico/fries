@@ -1,5 +1,14 @@
 const spanish={
  "Five-second Radio Image Exchange System":"Intercambio de imágenes por radio en cinco segundos",
+ "Help":"Ayuda",
+ "Transmit":"Transmitir",
+ "Enter your callsign and open a photo.":"Ingresá tu indicativo y abrí una foto.",
+ "Select “Encode and test WAV”.":"Elegí “Codificar y probar WAV”.",
+ "Hold PTT while you play the full clip into the radio’s microphone.":"Mantené apretado el PTT mientras reproducís todo el audio frente al micrófono de la radio.",
+ "Receive":"Recibir",
+ "Place your microphone near the radio’s speaker.":"Acercá el micrófono al parlante de la radio.",
+ "Before the signal starts, select “Continual mode” and allow microphone access.":"Antes de que empiece la señal, seleccioná “Modo continuo” y permití el acceso al micrófono.",
+ "Look for the image under “Received images”.":"Buscá la imagen en “Imágenes recibidas”.",
  "Callsign":"Indicativo",
  "TX mode":"Modo TX",
  "Robust · QPSK":"Robusto · QPSK",
@@ -113,7 +122,7 @@ for(const button of languages)button.onclick=()=>{
  try{localStorage.setItem("fries.language",preference)}catch{}
  selectLanguage(preference)
 }
-for(const node of document.querySelectorAll("header p,label,option,h2,main button,main a,footer span")){
+for(const node of document.querySelectorAll("header p,#help,label,option,h2,#guide li,main button,main a,footer span")){
  for(const child of node.childNodes){
   if(child.nodeType===Node.TEXT_NODE&&Object.hasOwn(spanish,child.data)){
    setLabel(node.childElementCount?child:node,child.data)

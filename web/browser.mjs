@@ -43,6 +43,12 @@ try{
  assert.equal(await page.getAttribute("html","lang"),"es")
  assert.equal(await page.textContent("#upload"),"Abrir foto")
  assert.equal(await page.textContent("#mode option:checked"),"Equilibrado · 16-QAM")
+ await page.getByRole("button",{name:"Ayuda"}).click()
+ const guide=page.getByRole("dialog",{name:"Ayuda"})
+ assert.deepEqual(await guide.locator("h2").allTextContents(),["Transmitir","Recibir"])
+ assert.match(await guide.innerText(),/Modo continuo/)
+ await guide.getByRole("button",{name:"Cerrar"}).click()
+ assert.ok(await guide.isHidden())
  const untranslated=await page.evaluate(messages=>messages.filter(message=>{
   const key=message[0].toUpperCase()+message.slice(1)
   return translate(key)===key
@@ -56,6 +62,10 @@ try{
  await page.waitForFunction(()=>document.getElementById("original").naturalWidth===640)
  assert.equal(await page.inputValue("#mode"),"balanced")
  assert.equal(await page.textContent("#mode option:checked"),"Balanced · 16-QAM")
+ await page.getByRole("button",{name:"Help"}).click()
+ assert.match(await page.getByRole("dialog",{name:"Help"}).innerText(),/Encode and test WAV/)
+ await page.keyboard.press("Escape")
+ assert.ok(await page.isHidden("#guide"))
  await page.setInputFiles("#wav",dir+"/native.wav")
  await received("N0CALL")
  const match=await page.evaluate(async()=>{
