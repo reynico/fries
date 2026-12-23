@@ -4,12 +4,14 @@ import (
 	"errors"
 	"image"
 	"testing"
+
+	"github.com/reynico/fries/burst"
 )
 
 func TestPartialImage(t *testing.T) {
 	// Two valid tiles, a lost one and an undecodable AV1 stream.
 	tiles := [4][]byte{{1}, nil, {0}, {2}}
-	img, err := RenderTilesRGBA(tiles, func(b []byte) (image.Image, error) {
+	img, err := Render(burst.Frame{Mode: burst.QPSK, Tiles: tiles}, func(b []byte) (image.Image, error) {
 		if b[0] == 0 {
 			return nil, errors.New("bad tile")
 		}
@@ -37,7 +39,7 @@ func TestPartialImage(t *testing.T) {
 	if img.RGBAAt(200, 100) != gray(100) || img.RGBAAt(440, 380) != gray(200) {
 		t.Fatal("wrong tile position")
 	}
-	if _, err := RenderTilesRGBA([4][]byte{}, nil); err == nil {
+	if _, err := Render(burst.Frame{Mode: burst.QPSK}, nil); err == nil {
 		t.Fatal("empty image")
 	}
 }

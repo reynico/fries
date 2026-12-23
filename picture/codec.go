@@ -22,11 +22,6 @@ func ColorBars(call string) ([]byte, error) {
 	return encodePNG(ColorBarsRGBA(call))
 }
 
-// RenderTiles returns the received quadrants as a 640 × 480 PNG.
-func RenderTiles(tiles [4][]byte, decode func([]byte) (image.Image, error)) ([]byte, error) {
-	return encodePNG(RenderTilesRGBA(tiles, decode))
-}
-
 func encodePNG(img *image.RGBA, err error) ([]byte, error) {
 	if err != nil {
 		return nil, err
@@ -108,25 +103,11 @@ func Encode(ctx context.Context, input []byte, call string, mode burst.Profile) 
 
 // Decode renders a received frame as a 640 × 480 PNG using local FFmpeg.
 func Decode(ctx context.Context, f burst.Frame) ([]byte, error) {
-	if f.Mode == burst.QPSK {
-		return RenderTiles(f.Tiles, func(b []byte) (image.Image, error) {
-			raw, err := toPNG(ctx, b, "obu")
-			if err != nil {
-				return nil, err
-			}
-			return png.Decode(bytes.NewReader(raw))
-		})
-	}
-	out, err := toPNG(ctx, f.Payload, "obu")
-	if err != nil {
-		return nil, err
-	}
-	cfg, err := png.DecodeConfig(bytes.NewReader(out))
-	if err != nil || cfg.Width > 640 || cfg.Height > 480 {
-		return nil, errors.New("invalid frame dimensions")
-	}
-	if cfg.Width == 640 && cfg.Height == 480 {
-		return out, nil
-	}
-	return toPNG(ctx, out, "png_pipe", "-vf", fitCanvas+",pad=640:480:(ow-iw)/2:(oh-ih)/2")
+	return encodePNG(Render(f, func(b []byte) (image.Image, error) {
+		raw, err := toPNG(ctx, b, "obu")
+		if err != nil {
+			return nil, err
+		}
+		return png.Decode(bytes.NewReader(raw))
+	}))
 }

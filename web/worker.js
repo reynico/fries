@@ -6,11 +6,6 @@ const ready=WebAssembly.instantiateStreaming(fetch("fries.wasm"),go.importObject
 })
 let av1
 
-function fit(width,height){
- const scale=Math.min(640/width,480/height)
- return [Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale))]
-}
-
 function canvas(width,height){
  const ctx=new OffscreenCanvas(width,height).getContext("2d",{alpha:false,willReadFrequently:true})
  ctx.imageSmoothingQuality="high"
@@ -48,21 +43,9 @@ function decode(codec,data){
  return new ImageData(new Uint8ClampedArray(codec.HEAPU8.buffer,codec._rgba(),width*height*4),width,height)
 }
 
-async function picture(out){
- const pixels=out.pixels
-  ? new ImageData(new Uint8ClampedArray(out.pixels.buffer),640,480)
-  : decode(await av1,out.data)
- if(!pixels)throw Error("Invalid AV1 image")
- const {width,height}=pixels
+function picture(pixels){
  const ctx=canvas(640,480)
- if(width===640&&height===480){
-  ctx.putImageData(pixels,0,0)
- }else{
-  const src=canvas(width,height)
-  src.putImageData(pixels,0,0)
-  const [w,h]=fit(width,height)
-  ctx.drawImage(src.canvas,Math.floor((640-w)/2),Math.floor((480-h)/2),w,h)
- }
+ ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),640,480),0,0)
  return ctx.canvas.convertToBlob()
 }
 
@@ -85,7 +68,7 @@ self.onmessage=async({data:{id,action,call="",mode="",rate=0,body}})=>{
    }else out=fries(action,call,rate,input)
   }
   if(out.error)throw Error(out.error)
-  const blob=out.mime?new Blob([out.data],{type:out.mime}):await picture(out)
+  const blob=out.mime?new Blob([out.data],{type:out.mime}):await picture(out.pixels)
   postMessage({id,blob,info:out.info})
  }catch(e){
   postMessage({id,error:e.message})

@@ -61,13 +61,13 @@ func run(action, call string, rate int, data js.Value) (result, error) {
 		return result{data: burst.WAV(pcm), mime: "audio/wav"}, nil
 	case "decode":
 		f, err := receive(bytesFromJS(data.Get("bytes")), rate)
-		if err != nil || f.Mode != burst.QPSK {
-			return result{data: f.Payload, info: f.Call}, err
+		if err != nil {
+			return result{}, err
 		}
-		img, err := picture.RenderTilesRGBA(f.Tiles, func(b []byte) (image.Image, error) {
+		img, err := picture.Render(f, func(b []byte) (image.Image, error) {
 			img := data.Call("decode", bytesToJS(b))
 			if img.IsNull() {
-				return nil, errors.New("invalid AV1 tile")
+				return nil, errors.New("Invalid AV1 image")
 			}
 			w, h := img.Get("width").Int(), img.Get("height").Int()
 			return &image.RGBA{Pix: bytesFromJS(img.Get("data")), Stride: w * 4, Rect: image.Rect(0, 0, w, h)}, nil

@@ -5,41 +5,56 @@ import (
 	"image"
 	"image/draw"
 	"math"
+
+	"github.com/reynico/fries/burst"
 )
 
-// RenderTilesRGBA joins the received quadrants on a 640 × 480 canvas.
+// Render fits a decoded image or its four quadrants into 640 × 480.
 // Missing or undecodable quadrants stay black.
-func RenderTilesRGBA(tiles [4][]byte, decode func([]byte) (image.Image, error)) (*image.RGBA, error) {
+func Render(f burst.Frame, decode func([]byte) (image.Image, error)) (*image.RGBA, error) {
+	grid, streams := 1, [][]byte{f.Payload}
+	if f.Mode == burst.QPSK {
+		grid, streams = 2, f.Tiles[:]
+	}
 	var src *image.RGBA
-	for i, b := range tiles {
+	for i, b := range streams {
 		if len(b) == 0 {
 			continue
 		}
 		im, err := decode(b)
 		if err != nil {
+			if grid == 1 {
+				return nil, err
+			}
 			continue
 		}
 		size := im.Bounds().Size()
-		if size.X < 1 || size.Y < 1 || size.X > 320 || size.Y > 240 {
+		if size.X < 1 || size.Y < 1 || size.X > 640/grid || size.Y > 480/grid {
 			continue
 		}
 		if src == nil {
-			src = image.NewRGBA(image.Rectangle{Max: size.Mul(2)})
+			src = image.NewRGBA(image.Rectangle{Max: size.Mul(grid)})
 		}
-		if size.Mul(2) != src.Rect.Max {
+		if size.Mul(grid) != src.Rect.Max {
 			return nil, errors.New("inconsistent tile dimensions")
 		}
-		at := image.Pt(i%2*size.X, i/2*size.Y)
+		at := image.Pt(i%grid*size.X, i/grid*size.Y)
 		draw.Draw(src, image.Rectangle{Min: at, Max: at.Add(size)}, im, im.Bounds().Min, draw.Src)
 	}
 	if src == nil {
+		if grid == 1 {
+			return nil, errors.New("Invalid AV1 image")
+		}
 		return nil, errors.New("no decodable AV1 tiles")
 	}
 	// Full-size cards can be lossless. Keep their original pixels.
-	if src.Rect.Dx() <= 360 && src.Rect.Dy() <= 270 {
+	if grid == 2 && src.Rect.Dx() <= 360 && src.Rect.Dy() <= 270 {
 		softenSeams(src)
 	}
-	return scaleTiles(src), nil
+	if src.Rect == image.Rect(0, 0, 640, 480) && src.Opaque() {
+		return src, nil
+	}
+	return scaleImage(src), nil
 }
 
 // Ease small color jumps at joins. Stop at edges and missing quadrants.
@@ -80,7 +95,7 @@ func softenSeams(m *image.RGBA) {
 }
 
 // Bilinear interpolation ignores missing neighbors and never paints inside a gap.
-func scaleTiles(src *image.RGBA) *image.RGBA {
+func scaleImage(src *image.RGBA) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, 640, 480))
 	draw.Draw(dst, dst.Rect, image.Black, image.Point{}, draw.Src)
 	w, h := src.Rect.Dx(), src.Rect.Dy()
