@@ -7,7 +7,10 @@ import (
 	"strconv"
 )
 
-const maxRecordingSeconds = 30
+const (
+	maxRecordingSeconds = 30
+	maxTimingShift      = 160 // ±13.3 ms at 12 kHz for clock drift and changes in the strongest path
+)
 
 var errRecordingTooLong = errors.New("use a recording up to " + strconv.Itoa(maxRecordingSeconds) + " seconds long")
 
@@ -106,7 +109,7 @@ func pilotScore(x []complex128, start, dt float64) float64 {
 
 func pilotInterval(x []complex128, start float64) (float64, bool) {
 	var best, interval float64
-	for shift := -80; shift <= 80; shift++ {
+	for shift := -maxTimingShift; shift <= maxTimingShift; shift++ {
 		dt := step + float64(shift)/endData
 		score := pilotScore(x, start, dt)
 		if score > best {
@@ -150,7 +153,7 @@ func findStart(x []complex128, from int) (float64, bool) {
 }
 
 func acquire(x []complex128) ([]complex128, int, error) {
-	if len(x) < endData*step-80 {
+	if len(x) < endData*step-maxTimingShift {
 		duration := strconv.FormatFloat(float64(len(x))/Rate, 'f', 2, 64)
 		return nil, 0, errors.New("recording too short (" + duration + " s)")
 	}
@@ -161,10 +164,10 @@ func acquire(x []complex128) ([]complex128, int, error) {
 			return nil, 0, err
 		}
 		nominal := int(start) + endData*step
-		if nominal-80 > len(x) {
+		if nominal-maxTimingShift > len(x) {
 			return nil, 0, errors.New("recording ended early")
 		}
-		end, locked := peak(x, ending, nominal-80, nominal+80, .43)
+		end, locked := peak(x, ending, nominal-maxTimingShift, nominal+maxTimingShift, .43)
 		interval := (end - start) / endData
 		if !locked || pilotScore(x, start, interval) < .30 {
 			if estimate, good := pilotInterval(x, start); good {
@@ -300,7 +303,7 @@ func Receive(pcm []int16) (Frame, error) {
 			return frame, nil
 		}
 	}
-	if len(x)-start >= count*step {
+	if len(x)-start >= count*step-maxTimingShift {
 		if f, err := partial.decodeFractional(x[start:], ref, mode, omega); err == nil {
 			return f, nil
 		}

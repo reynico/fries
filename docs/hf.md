@@ -22,13 +22,13 @@ The black areas mark quadrants that failed verification. All four AV1 streams on
 
 The [receiver](../burst/receive.go) matches the 160 ms training sequence in 16 ms sections to tolerate tuning errors. A weak copy can arrive first, so FRIES looks for the strongest match over the next 6 ms. A second phase check limits each symbol’s contribution so a loud click cannot dominate. If the signal drops after training, FRIES uses the power in the mode marker itself to judge the match.
 
-The end marker lets FRIES measure clock drift. If it fades, the receiver uses the 900 pilots spread through the picture. If both timing checks fail but the Robust marker is clear, FRIES tries the nominal 2,000 baud.
+FRIES searches for the end marker up to 13.3 ms early or late. The offset can come from clock drift or a different path becoming stronger during the frame. If the end marker fades, the receiver uses the 900 pilots spread through the picture. If both timing checks fail but the Robust marker is clear, FRIES tries the nominal 2,000 baud.
 
 ## Tracking echoes
 
-If the [initial equalizers](README.md#recovering-the-picture) fail, FRIES takes two samples per symbol. Balanced and Detailed first fit a filter to each half of the frame. If that fails and one arrival dominates, FRIES measures its delay and phase every 50 ms. A changing playback rate shifts both the timing and the pitch. The receiver uses the phase to correct timing between the two ends of the frame.
+If the [initial equalizers](README.md#recovering-the-picture) fail, FRIES takes two samples per symbol. Balanced and Detailed first fit a filter to each half of the frame. All three modes can track the delay and phase of a dominant path every 50 ms. A changing playback rate shifts both the timing and the pitch. The receiver uses the phase to correct timing between the two ends of the frame.
 
-To find a moving echo, FRIES compares the corrected signal with copies delayed by 0.5 to 4 ms. A frequency offset between paths makes the phase of this correlation rotate. The [receiver](../burst/echo.go) estimates the strongest echo’s delay, gain and rotation rate, subtracts the echo and retries the longer filter.
+To find a moving echo, FRIES compares the corrected signal with copies delayed by 0.5 to 4 ms. A frequency offset between paths makes the phase of this correlation rotate. The [receiver](../burst/echo.go) estimates the strongest echo’s delay, gain and rotation rate, subtracts the echo and fits a filter to the corrected samples.
 
 All three modes can also [update the filter](../burst/pilots.go) every 160 ms using the original samples.
 

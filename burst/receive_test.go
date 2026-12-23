@@ -151,6 +151,43 @@ func TestDamagedMarkers(t *testing.T) {
 	}
 }
 
+// Two paths 1.5 ms apart trade strength as the playback rate changes.
+// The strongest end marker belongs to a different path than the start.
+func TestRobustClockDrift(t *testing.T) {
+	sent := fullFrame(QPSK)
+	pcm, err := Transmit(sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const delay = 18
+	for _, slip := range []float64{-128, 128} {
+		y := make([]int16, 0, Samples)
+		for i := 0; ; i++ {
+			u := float64(i) / Samples
+			pos := float64(i) + slip*u*(1.5-.5*u)
+			j := int(pos)
+			if j+1 >= len(pcm) {
+				break
+			}
+			at := func(k int) float64 {
+				if k < 0 {
+					return 0
+				}
+				a, b := float64(pcm[k]), float64(pcm[k+1])
+				return a + (pos-float64(j))*(b-a)
+			}
+			y = append(y, int16((.2+.8*u)*at(j)+(1-.8*u)*at(j-delay)))
+		}
+		got, err := Receive(y)
+		if err != nil {
+			t.Fatalf("clock error %g samples: %v", slip, err)
+		}
+		if !reflect.DeepEqual(got, sent) {
+			t.Errorf("lost or changed a quadrant with %g samples of clock error", slip)
+		}
+	}
+}
+
 func TestLostTrailerAndPilots(t *testing.T) {
 	sent := fullFrame(QPSK)
 	pcm, err := Transmit(sent)

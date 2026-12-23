@@ -141,7 +141,8 @@ func pilotWeights(z []complex128) []float64 {
 func fractionalSamples(raw []complex128, radius int) []complex128 {
 	const stride = step / 2
 	x := make([]complex128, 2*count)
-	for i := range x {
+	// The end marker can arrive before the nominal end of the frame.
+	for i := 0; i < len(x) && i*stride < len(raw); i++ {
 		x[i] = raw[i*stride]
 	}
 	normalizeLocalPower(x, radius)
@@ -162,7 +163,7 @@ func normalizeLocalPower(x []complex128, radius int) {
 // Measure the strongest arrival every 50 ms. Correlate 150 ms of pilots
 // after removing the tuning offset. Sample the training and end markers
 // at the same spacing as the pilots.
-func trackQAM(raw, ref []complex128, omega float64) []complex128 {
+func trackPilots(raw, ref []complex128, omega float64) []complex128 {
 	const hop, radius = 100, 150
 	var known [count / groupLen]complex128
 	for i := range known {
@@ -175,7 +176,7 @@ func trackQAM(raw, ref []complex128, omega float64) []complex128 {
 		mid := j*hop + hop/2
 		lo, hi := max(0, mid-radius), min(count, mid+radius)
 		var best float64
-		for d := -80; d <= 80; d++ {
+		for d := -maxTimingShift; d <= maxTimingShift; d++ {
 			var sum complex128
 			var energy float64
 			for k := lo; k < hi; k += groupLen {
@@ -243,11 +244,11 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 		if f, err := partial.decodeSteady(slices.Clone(x), slices.Clone(target), mode); err == nil {
 			return f, nil
 		}
-		if tracked := trackQAM(raw, ref, omega); tracked != nil {
-			cancelRotatingEcho(tracked)
-			if f, err := partial.decodeSlowQAM(tracked, ref, mode); err == nil {
-				return f, nil
-			}
+	}
+	if tracked := trackPilots(raw, ref, omega); tracked != nil {
+		cancelRotatingEcho(tracked)
+		if f, err := partial.decodeLongBlocks(tracked, ref, mode); err == nil {
+			return f, nil
 		}
 	}
 	for i := range x {
@@ -267,7 +268,7 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 			if mode == QPSK {
 				return f, err
 			}
-			return partial.decodeSlowQAM(x, ref, mode)
+			return partial.decodeLongBlocks(x, ref, mode)
 		}
 		// LDPC updates the bit estimates in place, even if a CRC failed.
 		estimateSymbols(mode, target, metrics)
@@ -297,9 +298,9 @@ func (partial *Frame) decodeSteady(x, target []complex128, mode Profile) (Frame,
 	return partial.parse(mode, softBits(mode, filterFractional(x, target)))
 }
 
-// On steadier QAM paths, average more pilots to resolve close levels.
+// Average more pilots when the channel is steady or timing has been corrected.
 // Start from the known symbols, then refit with soft data estimates.
-func (partial *Frame) decodeSlowQAM(x, ref []complex128, mode Profile) (Frame, error) {
+func (partial *Frame) decodeLongBlocks(x, ref []complex128, mode Profile) (Frame, error) {
 	target := make([]complex128, len(x))
 	for i, v := range ref {
 		target[2*i] = v
