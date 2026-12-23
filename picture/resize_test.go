@@ -94,8 +94,8 @@ func TestTileBudgets(t *testing.T) {
 		if r.Dx()*2 != w || r.Dy()*2 != h || !r.In(image.Rect(0, 0, w, h)) {
 			t.Fatal(w, h, r)
 		}
-		if crf > 8 && (w != 360 || h != 270) {
-			t.Fatal(w, h)
+		if crf > 52 || (crf > 8 && (w != 288 || h != 216)) {
+			t.Fatal(w, h, crf)
 		}
 		i := r.Min.X/r.Dx() + 2*r.Min.Y/r.Dy()
 		return bytes.Repeat([]byte{byte(i)}, burst.TileCapacity+30+i-crf), nil

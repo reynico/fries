@@ -17,7 +17,10 @@ type Encoder func(w, h int, crop image.Rectangle, crf int) ([]byte, error)
 // Fit chooses the resolution and quality for an image already scaled to
 // fit within 640 × 480. The encoder may run several times per quadrant.
 func Fit(width, height int, call string, mode burst.Profile, encode Encoder) (burst.Frame, error) {
-	const fullSize = 640
+	const (
+		fullSize = 640
+		maxCRF   = 52
+	)
 	if width < 1 || width > fullSize || height < 1 || height > 480 {
 		return burst.Frame{}, errors.New("invalid frame dimensions")
 	}
@@ -29,11 +32,11 @@ func Fit(width, height int, call string, mode burst.Profile, encode Encoder) (bu
 		return burst.Frame{}, errors.New("missing AV1 encoder")
 	}
 	var target int
-	maxCRF, grid := 52, 1
+	grid := 1
 	limit := mode.Capacity()
 	switch mode {
 	case burst.QPSK:
-		target, maxCRF, grid, limit = 360, 56, 2, burst.TileCapacity
+		target, grid, limit = 288, 2, burst.TileCapacity
 	case burst.QAM16:
 		target = 512
 	case burst.QAM64:
