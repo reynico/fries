@@ -66,9 +66,11 @@ A root-raised-cosine filter spreads each symbol over neighboring periods to limi
 
 The [receiver](../burst/receive.go) separates the two components by multiplying the audio by a local cosine and a negative sine. In the cosine branch, the I term contains a factor of cos²(θ), which averages to 1/2. The Q term contains sin(θ) cos(θ), which averages to zero. Filtering out the components around twice the carrier frequency (3,000 Hz) leaves a scaled copy of I. The other branch recovers Q the same way.
 
-A tuning error rotates the constellation. A gain change stretches or shrinks it. The receiver uses the training sequence to estimate both effects and the pilots to track changes during the frame.
+A tuning error rotates the constellation. A gain change stretches or shrinks it. The receiver matches the training sequence in 16 ms sections. At a 13 Hz tuning offset, the phase turns just over twice in 160 ms, so a single sum over the whole sequence can nearly cancel out. The pilots track changes in phase and gain during the frame.
 
 After removing any residual frequency sweep, the receiver tries a 33-tap equalizer. If decoding fails, it tries a 61-tap filter for longer echoes and, if needed, fits a filter at two samples per symbol. These [extra passes](../burst/pilots.go) over the same recording explain why some frames take longer to decode.
+
+At two samples per symbol, Robust refits the equalizer every 200 ms to follow changing echoes. If any quadrants are missing, the receiver uses the LDPC bit estimates to refit every 125 ms and checks each quadrant again.
 
 Suppose the corrected point lands at I = +1.9, Q = +3 in the diagram’s units.
 

@@ -66,6 +66,8 @@ Each predictable bit rules out half the constellation points. When all three bit
 
 Each [quadrant](../burst/tiles.go) has a separate 4,050-bit LDPC block. Its 337 bytes occupy 2,696 bits. Four fixed zero bits bring the input to 2,700 bits, and LDPC adds 1,350 parity bits.
 
+A 134-byte quadrant leaves 190 of its 324 payload bytes unused. If decoding fails, the receiver looks for a run of mostly zeros at the end of the payload. It leaves 16 bytes of margin at the estimated boundary and gives the remaining bits high confidence as zeros for LDPC decoding.
+
 Robust skips BCH. Each quadrant has its own CRC-32 tied to its position, so the receiver can keep the quadrants that pass and leave the rest black.
 
 [How FRIES works](README.md)
