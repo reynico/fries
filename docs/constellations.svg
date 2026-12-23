@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 840 326" width="840" height="326" role="img" aria-labelledby="title desc">
+  <title id="title">FRIES constellations at equal average power</title>
+  <desc id="desc">The horizontal axis is I and the vertical axis is Q. The four, sixteen and sixty-four points carry two, four and six bits per data symbol respectively.</desc>
+  <defs>
+    <g id="axes">
+      <path d="M-112 0H112 M0 112V-107" stroke="black" stroke-width="1"/>
+      <path d="M112 0l-7 -4v8z M0 -107l-4 7h8z"/>
+      <g font-size="19" font-family="serif" font-style="italic">
+        <text x="120" y="6">I</text>
+        <text y="-116">Q</text>
+      </g>
+    </g>
+    <g id="pair">
+      <circle cx="-63.64" r="6"/><circle cx="63.64" r="6"/>
+    </g>
+    <g id="four">
+      <circle cx="-85.38" r="6"/><circle cx="-28.46" r="6"/>
+      <circle cx="28.46" r="6"/><circle cx="85.38" r="6"/>
+    </g>
+    <g id="eight">
+      <circle cx="-97.21" r="5"/><circle cx="-69.44" r="5"/>
+      <circle cx="-41.66" r="5"/><circle cx="-13.89" r="5"/>
+      <circle cx="13.89" r="5"/><circle cx="41.66" r="5"/>
+      <circle cx="69.44" r="5"/><circle cx="97.21" r="5"/>
+    </g>
+  </defs>
+  <rect width="840" height="326" fill="white"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle">
+    <g font-size="22" font-weight="bold">
+      <text x="140" y="34">Robust</text>
+      <text x="420" y="34">Balanced</text>
+      <text x="700" y="34">Fast</text>
+    </g>
+    <g transform="translate(140 171)">
+      <use xlink:href="#axes"/>
+      <use xlink:href="#pair" y="-63.64"/><use xlink:href="#pair" y="63.64"/>
+    </g>
+    <g transform="translate(420 171)">
+      <use xlink:href="#axes"/>
+      <use xlink:href="#four" y="-85.38"/><use xlink:href="#four" y="-28.46"/>
+      <use xlink:href="#four" y="28.46"/><use xlink:href="#four" y="85.38"/>
+    </g>
+    <g transform="translate(700 171)">
+      <use xlink:href="#axes"/>
+      <use xlink:href="#eight" y="-97.21"/><use xlink:href="#eight" y="-69.44"/>
+      <use xlink:href="#eight" y="-41.66"/><use xlink:href="#eight" y="-13.89"/>
+      <use xlink:href="#eight" y="13.89"/><use xlink:href="#eight" y="41.66"/>
+      <use xlink:href="#eight" y="69.44"/><use xlink:href="#eight" y="97.21"/>
+    </g>
+    <g font-size="21">
+      <text x="140" y="308">QPSK · 2 bits</text>
+      <text x="420" y="308">16-QAM · 4 bits</text>
+      <text x="700" y="308">64-QAM · 6 bits</text>
+    </g>
+  </g>
+</svg>

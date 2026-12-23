@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 192" width="840" height="192"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Two neighboring 16-QAM symbols at Q = +3</title>
+  <desc id="desc">A received I of +1.9 is 0.9 from the ideal level +1 and 1.1 from +3. Only the second bit differs between the two labels.</desc>
+  <rect width="840" height="192" fill="white"/>
+  <g text-anchor="middle" font-family="Arial, sans-serif" font-size="22">
+    <path d="M66 92H774" stroke="black" stroke-width="2"/>
+    <path d="M420 49V135" stroke="black" stroke-dasharray="5 5" stroke-width="2"/>
+    <text x="420" y="163">Midpoint +2</text>
+    <g font-family="monospace" font-size="27" font-weight="bold">
+      <text x="100" y="47">1<tspan text-decoration="underline">1</tspan> 10</text>
+      <text x="740" y="47">1<tspan text-decoration="underline">0</tspan> 10</text>
+    </g>
+    <g>
+      <g stroke="black" stroke-width="3" fill="white">
+        <circle cx="100" cy="92" r="9"/><circle cx="740" cy="92" r="9"/>
+      </g>
+      <text x="100" y="139">I = +1</text>
+      <text x="740" y="139">I = +3</text>
+    </g>
+    <g>
+      <text x="388" y="32" font-weight="bold">Received I = +1.9</text>
+      <path d="M388 45V83" stroke="black" stroke-width="2"/>
+      <path d="M388 81l11 11-11 11-11-11z"/>
+    </g>
+  </g>
+</svg>

@@ -2,7 +2,7 @@
 
 **Five-second Radio Image Exchange System**
 
-Send and receive color images over radio. Each transmission takes five seconds.
+Send and receive color images over radio. Each transmission takes five seconds. [How FRIES works](docs/README.md)
 
 ```sh
 docker compose up --build

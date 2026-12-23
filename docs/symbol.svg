@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 840 336" width="840" height="336" role="img" aria-labelledby="title desc">
+  <title id="title">One 16-QAM symbol, 11 10</title>
+  <desc id="desc">On both axes the Gray labels 00, 01, 11 and 10 correspond to levels −3, −1, +1 and +3. The selected symbol adds a unit cosine and a negative sine with three times the amplitude. One cycle is shown before normalization.</desc>
+  <defs>
+    <g id="row">
+      <circle cx="94" r="6"/><circle cx="158" r="6"/>
+      <circle cx="222" r="6"/><circle cx="286" r="6"/>
+    </g>
+  </defs>
+  <rect width="840" height="336" fill="white"/>
+  <path d="M486 68H806 M486 166H806 M486 264H806" stroke="black" stroke-dasharray="2 4"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle">
+    <path d="M74 152H310 M190 266V38" stroke="black" stroke-width="1.5"/>
+    <path d="M310 152l-8 -4v8z M190 38l-4 8h8z"/>
+    <path d="M222 56V266" stroke="black" stroke-dasharray="5 5" stroke-width="1.5"/>
+    <path d="M74 56H222" stroke="black" stroke-dasharray="5 5" stroke-width="1.5"/>
+    <use xlink:href="#row" y="56"/><use xlink:href="#row" y="120"/>
+    <use xlink:href="#row" y="184"/><use xlink:href="#row" y="248"/>
+    <circle cx="222" cy="56" r="15" fill="white" stroke="black" stroke-width="2"/>
+    <circle cx="222" cy="56" r="8"/>
+    <g font-size="20">
+      <text x="94" y="283">−3</text><text x="158" y="283">−1</text>
+      <text x="222" y="283">+1</text><text x="286" y="283">+3</text>
+      <text x="55" y="62">+3</text><text x="55" y="126">+1</text>
+      <text x="55" y="190">−1</text><text x="55" y="254">−3</text>
+    </g>
+    <path d="M8 68H34 M209 321H235" stroke="black" stroke-width="2"/>
+    <g font-family="monospace" font-size="21" font-weight="bold">
+      <text x="94" y="315">00</text><text x="158" y="315">01</text>
+      <text x="222" y="315">11</text><text x="286" y="315">10</text>
+      <text x="21" y="62">10</text><text x="21" y="126">11</text>
+      <text x="21" y="190">01</text><text x="21" y="254">00</text>
+    </g>
+    <g font-size="23" font-weight="bold">
+      <text x="329" y="159" font-family="serif" font-style="italic">I</text>
+      <text x="190" y="27" font-family="serif" font-style="italic">Q</text>
+      <text x="421" y="75">I = +1</text>
+      <text x="421" y="173">Q = +3</text>
+      <text x="421" y="271">Sum</text>
+    </g>
+  </g>
+  <!-- I cos(θ), −Q sin(θ), and their sum on the same scale. -->
+  <g fill="none" stroke="black" stroke-linecap="round" stroke-width="2.5">
+    <path transform="translate(0 68)"
+          d="M486 -10
+             C499.3 -10 512.7 -8.9 526 -7.1
+             C539.3 -5.2 552.7 -2.6 566 0
+             C579.3 2.6 592.7 5.2 606 7.1
+             C619.3 8.9 632.7 10 646 10
+             C659.3 10 672.7 8.9 686 7.1
+             C699.3 5.2 712.7 2.6 726 0
+             C739.3 -2.6 752.7 -5.2 766 -7.1
+             C779.3 -8.9 792.7 -10 806 -10"/>
+    <path transform="translate(0 166)" stroke-dasharray="8 6"
+          d="M486 0
+             C499.3 7.9 512.7 15.7 526 21.2
+             C539.3 26.8 552.7 30 566 30
+             C579.3 30 592.7 26.8 606 21.2
+             C619.3 15.7 632.7 7.9 646 0
+             C659.3 -7.9 672.7 -15.7 686 -21.2
+             C699.3 -26.8 712.7 -30 726 -30
+             C739.3 -30 752.7 -26.8 766 -21.2
+             C779.3 -15.7 792.7 -7.9 806 0"/>
+    <path transform="translate(0 264)" stroke-width="4"
+          d="M486 -10
+             C499.3 -2.1 512.7 6.7 526 14.1
+             C539.3 21.5 552.7 27.4 566 30
+             C579.3 32.6 592.7 32 606 28.3
+             C619.3 24.6 632.7 17.9 646 10
+             C659.3 2.1 672.7 -6.7 686 -14.1
+             C699.3 -21.5 712.7 -27.4 726 -30
+             C739.3 -32.6 752.7 -32 766 -28.3
+             C779.3 -24.6 792.7 -17.9 806 -10"/>
+  </g>
+</svg>
