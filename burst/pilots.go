@@ -141,15 +141,93 @@ func pilotWeights(z []complex128) []float64 {
 func fractionalSamples(raw []complex128, radius int) []complex128 {
 	const stride = step / 2
 	x := make([]complex128, 2*count)
-	energy := make([]float64, len(x)+1)
 	for i := range x {
 		x[i] = raw[i*stride]
+	}
+	normalizeLocalPower(x, radius)
+	return x
+}
+
+func normalizeLocalPower(x []complex128, radius int) {
+	energy := make([]float64, len(x)+1)
+	for i := range x {
 		energy[i+1] = energy[i] + power(x[i])
 	}
 	for i := range x {
 		lo, hi := max(0, i-radius), min(len(x), i+radius)
 		x[i] /= complex(math.Sqrt((1+energy[hi]-energy[lo])/float64(hi-lo)), 0)
 	}
+}
+
+// Measure the strongest arrival every 50 ms. Correlate 150 ms of pilots
+// after removing the tuning offset. Sample the training and end markers
+// at the same spacing as the pilots.
+func trackQAM(raw, ref []complex128, omega float64) []complex128 {
+	const hop, radius = 100, 150
+	var known [count / groupLen]complex128
+	for i := range known {
+		k := i * groupLen
+		known[i] = cmplx.Conj(ref[k]) * cmplx.Rect(1, -omega*float64(k))
+	}
+	var phase [count / hop]float64
+	var first, last, quality float64
+	for j := range phase {
+		mid := j*hop + hop/2
+		lo, hi := max(0, mid-radius), min(count, mid+radius)
+		var best float64
+		for d := -80; d <= 80; d++ {
+			var sum complex128
+			var energy float64
+			for k := lo; k < hi; k += groupLen {
+				at := k*step + d
+				if at < 0 || at >= len(raw) {
+					continue
+				}
+				sum += raw[at] * known[k/groupLen]
+				energy += power(raw[at])
+			}
+			score := power(sum) / (1 + energy*float64((hi-lo)/groupLen))
+			if score > best {
+				best = score
+				phase[j] = cmplx.Phase(sum)
+				last = float64(d)
+			}
+		}
+		quality += best
+		if j == 0 {
+			first = last
+		} else {
+			phase[j] = phase[j-1] + math.Remainder(phase[j]-phase[j-1], 2*math.Pi)
+		}
+	}
+	// Phase is only useful for timing while one arrival dominates.
+	if quality < .5*float64(len(phase)) {
+		return nil
+	}
+	for range 5 {
+		prev := phase
+		for i := 1; i < len(phase)-1; i++ {
+			phase[i] = (prev[i-1] + 2*prev[i] + prev[i+1]) / 4
+		}
+	}
+	// The endpoint delays give the mean clock rate. A change in clock rate
+	// also changes pitch. Convert the phase left after subtracting a straight
+	// line to a time correction at the received carrier frequency.
+	const end = len(phase) - 1
+	carrierRate := math.Pi/4 + omega/step // radians per 12 kHz sample
+	x := make([]complex128, 2*count)
+	for i := range x {
+		pos := float64(i)/(2*hop) - .5
+		j := min(max(0, int(pos)), end-1)
+		a := phase[j] + (pos-float64(j))*(phase[j+1]-phase[j])
+		u := pos / float64(end)
+		residual := a - phase[0] - u*(phase[end]-phase[0])
+		at := float64(i*step/2) + first + u*(last-first) - residual/carrierRate
+		if at >= 0 {
+			x[i] = sample(raw, at) * cmplx.Rect(1, -a-omega*float64(i)/2)
+		}
+	}
+	normalizeLocalPower(x, 300)
 	return x
 }
 
@@ -164,6 +242,12 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 	if mode != QPSK {
 		if f, err := partial.decodeSteady(slices.Clone(x), slices.Clone(target), mode); err == nil {
 			return f, nil
+		}
+		if tracked := trackQAM(raw, ref, omega); tracked != nil {
+			cancelRotatingEcho(tracked)
+			if f, err := partial.decodeSlowQAM(tracked, ref, mode); err == nil {
+				return f, nil
+			}
 		}
 	}
 	for i := range x {

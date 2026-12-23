@@ -105,6 +105,45 @@ func cancelEchoes(x, target []complex128) []complex128 {
 	return out
 }
 
+// A delayed copy with a frequency offset makes the correlation at its
+// delay rotate. Search delays of 0.5–4 ms using one correlation per 50 ms.
+// Subtract the mean to ignore stationary reflections.
+func cancelRotatingEcho(x []complex128) {
+	const hop, bins = 200, 256
+	const blocks = 2 * count / hop
+	var delay int
+	var rate float64
+	var gain complex128
+	for d := 2; d <= 16; d++ {
+		var corr [bins]complex128
+		var mean complex128
+		for i := d; i < len(x); i++ {
+			v := x[i] * cmplx.Conj(x[i-d]) / hop
+			corr[i/hop] += v
+			mean += v / blocks
+		}
+		for i := range blocks {
+			corr[i] -= mean
+		}
+		fft(corr[:], -1)
+		for k := -bins / 2; k < bins/2; k++ {
+			v := corr[(k+bins)%bins] / blocks
+			if power(v) > power(gain) {
+				gain = v
+				delay = d
+				rate = 2 * math.Pi * float64(k) / (bins * hop)
+			}
+		}
+	}
+	if cmplx.Abs(gain) < .1 {
+		return
+	}
+	// The first correlation is centered half a block after sample zero.
+	for i := delay; i < len(x); i++ {
+		x[i] -= x[i-delay] * gain * cmplx.Rect(1, rate*(float64(i)-(hop-1)/2.0))
+	}
+}
+
 // In-place radix-2 transform. Neither direction scales the result.
 func fft(x []complex128, direction float64) {
 	for i, j := 1, 0; i < len(x); i++ {

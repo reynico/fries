@@ -124,16 +124,19 @@ func testFadingEcho(t *testing.T, noise float64, first, second int) {
 }
 
 func TestQAMFadingEcho(t *testing.T) {
-	// The echo arrives 2 ms late. The last case has slower fading and more noise.
-	const delay = burst.Rate / 500
 	for _, tc := range []struct {
 		mode               burst.Profile
 		seed               int64
+		delay              int // samples
 		gain, drift, noise float64
+		slip               float64 // accumulated clock error in samples
 	}{
-		{burst.QAM16, 720, .5, .5, 1000},
-		{burst.QAM64, 720, .5, .5, 550},
-		{burst.QAM64, 410, .4, .2, 1050},
+		{burst.QAM16, 720, 24, .5, .5, 1000, 0},
+		{burst.QAM64, 720, 24, .5, .5, 550, 0},
+		{burst.QAM64, 410, 24, .4, .2, 1050, 0},
+		{burst.QAM16, 27, 24, .47, -.65, 1510, 54},
+		{burst.QAM64, 27, 17, .34, -.75, 760, 40},
+		{burst.QAM64, 94, 24, .41, .55, 720, -32},
 	} {
 		rng := rand.New(rand.NewSource(tc.seed))
 		want := burst.Frame{Mode: tc.mode, Call: "TEST", Payload: make([]byte, tc.mode.Capacity())}
@@ -147,14 +150,22 @@ func TestQAMFadingEcho(t *testing.T) {
 			x[i] = float64(v)
 		}
 		direct, echo := shift(x, 22, 0), shift(x, 22+tc.drift, 0)
-		for i, v := range direct {
-			if i >= delay {
-				v += tc.gain * echo[i-delay]
+		for i := tc.delay; i < len(direct); i++ {
+			direct[i] += tc.gain * echo[i-tc.delay]
+		}
+		// Let the clock error per second fall to a third of its initial value.
+		for i := range pcm {
+			u := float64(i) / float64(len(pcm))
+			pos := float64(i) + tc.slip*u*(1.5-.5*u)
+			j := int(pos)
+			var v float64
+			if j < len(direct) {
+				v = direct[j] + (pos-float64(j))*(direct[min(j+1, len(direct)-1)]-direct[j])
 			}
 			pcm[i] = int16(.55*v + tc.noise*rng.NormFloat64())
 		}
 		if got, err := burst.Receive(pcm); err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("mode %d failed with %g Hz echo drift: %v", tc.mode, tc.drift, err)
+			t.Errorf("mode %d failed with %g Hz echo drift and %g samples of clock error: %v", tc.mode, tc.drift, tc.slip, err)
 		}
 	}
 }

@@ -26,7 +26,11 @@ The end marker lets FRIES measure clock drift. If it fades, the receiver uses th
 
 ## Tracking echoes
 
-If the [initial equalizers](README.md#recovering-the-picture) fail, FRIES takes two samples per symbol. Balanced and Detailed first fit a filter to each half of the frame. All three modes can then [update the filter](../burst/pilots.go) every 160 ms.
+If the [initial equalizers](README.md#recovering-the-picture) fail, FRIES takes two samples per symbol. Balanced and Detailed first fit a filter to each half of the frame. If that fails and one arrival dominates, FRIES measures its delay and phase every 50 ms. A changing playback rate shifts both the timing and the pitch. The receiver uses the phase to correct timing between the two ends of the frame.
+
+To find a moving echo, FRIES compares the corrected signal with copies delayed by 0.5 to 4 ms. A frequency offset between paths makes the phase of this correlation rotate. The [receiver](../burst/echo.go) estimates the strongest echo’s delay, gain and rotation rate, subtracts the echo and retries the longer filter.
+
+All three modes can also [update the filter](../burst/pilots.go) every 160 ms using the original samples.
 
 Even when the [LDPC decoder](fec.md#ldpc) cannot repair a block, it reports how strongly the evidence favors a zero or a one for each bit. FRIES uses that information to reconstruct the transmitted symbols. For example, if a QPSK coordinate is equally likely to be positive or negative, its estimate is zero. Pilots keep their known values.
 
