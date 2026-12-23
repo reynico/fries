@@ -17,6 +17,7 @@ header p{margin-top:4px}
 #help{padding:5px 10px;font-size:14px;color:var(--mint);background:transparent;border-color:var(--line)}
 #help:hover{border-color:var(--mint)}
 #guide{max-width:460px;padding:20px}
+#guide p:first-child{margin-bottom:16px}
 #guide ol{margin:6px 0 18px;padding-left:22px}
 #guide li+li{margin-top:5px}
 #guide li::marker{color:var(--mint)}
@@ -154,15 +155,17 @@ dialog .row{justify-content:flex-end}
 <div id="gallery"></div>
 </div>
 <dialog id="guide" aria-label="Help">
+<p>An audio cable usually gives a cleaner signal than a speaker and microphone.</p>
 <h2>Transmit</h2>
 <ol>
 <li>Enter your callsign and open a photo.</li>
+<li>Start with Robust. If reception is reliable, try Balanced and then Detailed for higher quality.</li>
 <li>Select “Encode and test WAV”.</li>
-<li>Hold PTT while you play the full clip into the radio’s microphone.</li>
+<li>Hold PTT while you play all five seconds of audio.</li>
 </ol>
 <h2>Receive</h2>
+<p>FRIES detects the mode automatically. “TX mode” only affects transmission.</p>
 <ol>
-<li>Place your microphone near the radio’s speaker.</li>
 <li>Before the signal starts, select “Continual mode” and allow microphone access.</li>
 <li>Look for the image under “Received images”.</li>
 </ol>

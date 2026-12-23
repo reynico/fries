@@ -1,12 +1,14 @@
 const spanish={
  "Five-second Radio Image Exchange System":"Intercambio de imágenes por radio en cinco segundos",
  "Help":"Ayuda",
+ "An audio cable usually gives a cleaner signal than a speaker and microphone.":"Un cable de audio suele dar una señal más limpia que el parlante y el micrófono.",
  "Transmit":"Transmitir",
  "Enter your callsign and open a photo.":"Ingresá tu indicativo y abrí una foto.",
+ "Start with Robust. If reception is reliable, try Balanced and then Detailed for higher quality.":"Empezá con Robusto. Si las imágenes llegan bien, probá Equilibrado y después Detallado para mejorar la calidad.",
  "Select “Encode and test WAV”.":"Elegí “Codificar y probar WAV”.",
- "Hold PTT while you play the full clip into the radio’s microphone.":"Mantené apretado el PTT mientras reproducís todo el audio frente al micrófono de la radio.",
+ "Hold PTT while you play all five seconds of audio.":"Mantené presionado el PTT mientras reproducís los cinco segundos de audio.",
  "Receive":"Recibir",
- "Place your microphone near the radio’s speaker.":"Acercá el micrófono al parlante de la radio.",
+ "FRIES detects the mode automatically. “TX mode” only affects transmission.":"FRIES detecta el modo automáticamente. El selector “Modo TX” solo afecta la transmisión.",
  "Before the signal starts, select “Continual mode” and allow microphone access.":"Antes de que empiece la señal, seleccioná “Modo continuo” y permití el acceso al micrófono.",
  "Look for the image under “Received images”.":"Buscá la imagen en “Imágenes recibidas”.",
  "Callsign":"Indicativo",
@@ -122,7 +124,7 @@ for(const button of languages)button.onclick=()=>{
  try{localStorage.setItem("fries.language",preference)}catch{}
  selectLanguage(preference)
 }
-for(const node of document.querySelectorAll("header p,#help,label,option,h2,#guide li,main button,main a,footer span")){
+for(const node of document.querySelectorAll("header p,#help,label,option,h2,#guide p,#guide li,main button,main a,footer span")){
  for(const child of node.childNodes){
   if(child.nodeType===Node.TEXT_NODE&&Object.hasOwn(spanish,child.data)){
    setLabel(node.childElementCount?child:node,child.data)
