@@ -4,7 +4,7 @@ const spanish={
  "TX mode":"Modo TX",
  "Robust · QPSK":"Robusto · QPSK",
  "Balanced · 16-QAM":"Equilibrado · 16-QAM",
- "Fast · 64-QAM":"Rápido · 64-QAM",
+ "Detailed · 64-QAM":"Detallado · 64-QAM",
  "Source image":"Imagen original",
  "Open photo":"Abrir foto",
  "Color bars":"Barras",

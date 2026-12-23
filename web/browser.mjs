@@ -42,6 +42,7 @@ try{
  await page.goto(url)
  assert.equal(await page.getAttribute("html","lang"),"es")
  assert.equal(await page.textContent("#upload"),"Abrir foto")
+ assert.equal(await page.textContent("#mode option:checked"),"Detallado · 64-QAM")
  const untranslated=await page.evaluate(messages=>messages.filter(message=>{
   const key=message[0].toUpperCase()+message.slice(1)
   return translate(key)===key
@@ -53,7 +54,8 @@ try{
  await page.reload()
  assert.equal(await page.getAttribute("html","lang"),"en")
  await page.waitForFunction(()=>document.getElementById("original").naturalWidth===640)
- assert.equal(await page.inputValue("#mode"),"fast")
+ assert.equal(await page.inputValue("#mode"),"detailed")
+ assert.equal(await page.textContent("#mode option:checked"),"Detailed · 64-QAM")
  await page.setInputFiles("#wav",dir+"/native.wav")
  await received("N0CALL")
  const match=await page.evaluate(async()=>{
@@ -137,7 +139,7 @@ try{
  assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a")
 
  // A moved caption should survive the WAV and disappear when removed.
- await page.selectOption("#mode","fast")
+ await page.selectOption("#mode","detailed")
  await page.click("#addText")
  await page.fill("#text","CQ CQ TEST")
  const box=await page.locator("#caption").boundingBox()
@@ -180,7 +182,7 @@ try{
  // Check the browser AV1 encoder against the same quality floors as TestCoffee.
  await page.setInputFiles("#photo","../picture/testdata/coffee.png")
  await page.waitForSelector("#bars")
- for(const [mode,floor] of [["robust",22],["balanced",23],["fast",25]]){
+ for(const [mode,floor] of [["robust",22],["balanced",23],["detailed",25]]){
   await page.selectOption("#mode",mode)
   await page.click("#run")
   await received("N0CALL")
@@ -220,7 +222,7 @@ try{
  })
  await page.waitForFunction(()=>document.getElementById("original").naturalWidth===500)
  await page.fill("#call","test/p")
- for(const mode of ["fast","balanced","robust"]){
+ for(const mode of ["detailed","balanced","robust"]){
   await page.selectOption("#mode",mode)
   assert.ok(await page.isHidden("#player"))
   assert.ok(await page.isHidden("#save"))

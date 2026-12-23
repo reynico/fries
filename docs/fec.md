@@ -4,7 +4,7 @@ Forward error correction (FEC) lets the receiver repair errors without a retrans
 
 ## Padding
 
-Suppose a Fast transmission carries a 1,000-byte AV1 image. The [frame encoder](../burst/frame.go) records the image length in the header and fills the unused 2,955 bytes with zeros.
+Suppose you send a 1,000-byte AV1 image in Detailed mode. The [frame encoder](../burst/frame.go) records the image length in the header and fills the unused 2,955 bytes with zeros.
 
 | Block | Header | Image | Zero padding | Total |
 | --- | ---: | ---: | ---: | ---: |
@@ -16,7 +16,7 @@ The length field tells the receiver where the image ends, even if its last byte 
 
 ## Inside a coded block
 
-Balanced and Fast apply BCH first, then LDPC. The LDPC code protects both the data and the BCH parity bits.
+Balanced and Detailed apply BCH first, then LDPC. The LDPC code protects both the data and the BCH parity bits.
 
 | Stage | Bits added | Block size |
 | --- | ---: | ---: |
@@ -24,7 +24,7 @@ Balanced and Fast apply BCH first, then LDPC. The LDPC code protects both the da
 | BCH | 168 | 10,800 bits |
 | LDPC | 5,400 | 16,200 bits |
 
-The LDPC code rate is 10,800 / 16,200 = 2/3. Including BCH, the overall code rate for Balanced and Fast is 10,632 / 16,200 ≈ 0.656.
+The LDPC code rate is 10,800 / 16,200 = 2/3. Including BCH, the overall code rate for Balanced and Detailed is 10,632 / 16,200 ≈ 0.656.
 
 The receiver decodes LDPC first, then passes the first 10,800 bits to BCH.
 
@@ -58,7 +58,7 @@ With more than 12 errors, correction can fail or produce the wrong block. FRIES 
 
 In the example above, the second and third blocks contain only zeros. Their parity bits are also zero. Interleaving distributes these zeros across the frame. The receiver knows the whitening sequence, so it can predict which zeros the transmitter flipped.
 
-If normal decoding fails, the [Fast receiver](../burst/padding.go) can try again on the same recording under the assumption that the header and image fit in the first block. That limits the image to 1,329 − 32 = 1,297 bytes.
+If decoding fails in Detailed mode, the [receiver](../burst/padding.go) can retry the same recording assuming the header and image fit in the first block. That limits the image to 1,329 − 32 = 1,297 bytes.
 
 Each predictable bit rules out half the constellation points. When all three bits on one axis are known, that coordinate serves as an extra reference for tracking changes in the audio path. The receiver accepts the result only if the decoded length fits the assumption and the checksum matches.
 

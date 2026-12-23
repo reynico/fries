@@ -24,9 +24,9 @@ Your callsign travels with every image. On photos it appears only if you include
 | --- | --- | ---: | ---: |
 | Robust | QPSK | 4 × 324 bytes | 360 × 270 |
 | Balanced | 16-QAM | 2,626 bytes | 512 × 384 |
-| Fast | 64-QAM | 3,955 bytes | 640 × 480 |
+| Detailed | 64-QAM | 3,955 bytes | 640 × 480 |
 
-Use **Fast** (the default) for clean signals and **Robust** for fading links. FRIES fits the photo within 640 × 480, preserving its aspect ratio. If the encoded image exceeds the byte limit, FRIES tries the target size or smaller.
+Use **Detailed** (the default) for clean signals and **Robust** for fading links. FRIES fits the photo within 640 × 480, preserving its aspect ratio. If the encoded image exceeds the byte limit, FRIES tries the target size or smaller.
 
 ## Receive
 
@@ -42,7 +42,7 @@ The modem runs at 2,000 baud on a 1,500 Hz carrier. The nominal audio passband i
 
 Robust sends four AV1 images in reading order, one per quadrant. Each 1.125-second slot carries a 4,050-bit LDPC codeword with a 9-byte callsign and length header, 324 bytes of payload space, a slot-specific CRC-32 and four padding bits. Interleaving stays within each slot.
 
-Balanced and Fast carry two and three [DVB-S2 short frames](https://www.etsi.org/deliver/etsi_en/302300_302399/302307/01.03.01_60/en_302307v010301p.pdf) respectively, with BCH and rate-2/3 LDPC coding. Each holds 1,329 bytes. A single 32-byte header precedes the AV1 image.
+Balanced and Detailed carry two and three [DVB-S2 short frames](https://www.etsi.org/deliver/etsi_en/302300_302399/302307/01.03.01_60/en_302307v010301p.pdf) respectively, with BCH and rate-2/3 LDPC coding. Each holds 1,329 bytes. A single 32-byte header precedes the AV1 image.
 
 [Channel simulator](experiments/channel/README.md)
 

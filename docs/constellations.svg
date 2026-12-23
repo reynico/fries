@@ -30,7 +30,7 @@
     <g font-size="22" font-weight="bold">
       <text x="140" y="34">Robust</text>
       <text x="420" y="34">Balanced</text>
-      <text x="700" y="34">Fast</text>
+      <text x="700" y="34">Detailed</text>
     </g>
     <g transform="translate(140 171)">
       <use xlink:href="#axes"/>

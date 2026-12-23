@@ -55,7 +55,7 @@ func TestBrowser(t *testing.T) {
 
 	for name, mode := range map[string]burst.Profile{
 		"bars.wav":     burst.QPSK,
-		"fast.wav":     burst.QAM64,
+		"detailed.wav": burst.QAM64,
 		"balanced.wav": burst.QAM16,
 		"robust.wav":   burst.QPSK,
 		"capture.wav":  burst.QAM64,

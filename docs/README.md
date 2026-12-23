@@ -6,7 +6,7 @@ A FRIES frame lasts five seconds at 2,000 baud. Each of its 10,000 symbol period
 
 - Use Robust on fading HF paths. Each quadrant decodes independently.
 - Use Balanced when echoes are present but the signal is steady.
-- Use Fast on clean, stable paths for the most image detail.
+- Use Detailed on clean, stable paths.
 
 In [simulated white noise](../experiments/channel/README.md#white-noise), Robust decoded all four quadrants in 100 of 100 frames at about 3 dB SNR in 2.5 kHz. Fading can erase quadrants even at higher SNR.
 
@@ -28,15 +28,15 @@ Every 5 ms in the data section, FRIES sends one known symbol (a pilot) and nine 
 
 Each data symbol selects a combination of carrier amplitude and phase. Plotting all the choices gives a constellation. At the same average power, a larger constellation carries more bits per symbol but leaves less room for noise.
 
-![Robust has 4 points, Balanced has 16 and Fast has 64. The plots use the same scale.](constellations.svg)
+![Robust has 4 points, Balanced has 16 and Detailed has 64. The plots use the same scale.](constellations.svg)
 
 | Mode | Bits per data symbol | Coded bits per frame | AV1 capacity |
 | --- | ---: | ---: | ---: |
 | Robust · QPSK | 2 | 16,200 | 4 × 324 bytes |
 | Balanced · 16-QAM | 4 | 32,400 | 2,626 bytes |
-| Fast · 64-QAM | 6 | 48,600 | 3,955 bytes |
+| Detailed · 64-QAM | 6 | 48,600 | 3,955 bytes |
 
-Fast uses three 16,200-bit blocks. Each carries 1,329 bytes plus error correction. A single 32-byte header includes the callsign, image length and checksum. That leaves 3 × 1,329 − 32 = 3,955 bytes. Balanced uses two blocks with the same header.
+Detailed uses three 16,200-bit blocks. Each carries 1,329 bytes plus error correction. A single 32-byte header includes the callsign, image length and checksum. That leaves 3 × 1,329 − 32 = 3,955 bytes. Balanced uses two blocks with the same header.
 
 Robust divides the picture into four quadrants. Each gets 225 pilot groups, or 1.125 seconds. Its 4,050 coded bits carry 337 whole bytes. A 9-byte header and a 4-byte checksum leave 324 bytes per quadrant.
 
@@ -50,7 +50,7 @@ Quadrature amplitude modulation (QAM) combines two waves at the same frequency, 
 
 In 16-QAM, each axis has four levels. Two bits select a level on each axis, giving 4 × 4 = 16 points. In 64-QAM, each axis has eight levels and takes three bits. Quadrature phase-shift keying (QPSK) uses two levels per axis. Its four points all have the same amplitude and differ only in phase.
 
-Interleaving spreads the damage from a short fade by shuffling the coded bits. Balanced and Fast shuffle across all 8,100 data symbols. Robust keeps each quadrant’s bits within its own 1.125-second slot. All three modes then flip bits according to a known sequence to break up runs of zeros (whitening).
+Interleaving spreads the damage from a short fade by shuffling the coded bits. Balanced and Detailed shuffle across all 8,100 data symbols. Robust keeps each quadrant’s bits within its own 1.125-second slot. All three modes then flip bits according to a known sequence to break up runs of zeros (whitening).
 
 Suppose the [16-QAM mapper](../burst/qam.go) reads `11 10`. The first pair selects I = +1 and the second selects Q = +3.
 
@@ -78,6 +78,6 @@ The reading is slightly closer to `11 10` than to `10 10`. Only the second bit d
 
 For each bit, the modem compares the squared distances to the nearest zero and one candidates. For the second bit here, the margin is `1.1² − 0.9² = 0.4`. At the transmitted point it would be `2² − 0² = 4`. With the same noise level, the decoder gives that bit one tenth as much weight.
 
-The modem reverses the bit flips and restores the original bit order. The [LDPC decoder](fec.md#ldpc) uses the confidence estimates to correct errors. In Balanced and Fast modes, [BCH](fec.md#bch) can correct up to 12 remaining bit errors per block. The receiver then verifies a single CRC-32 checksum for the picture.
+The modem reverses the bit flips and restores the original bit order. The [LDPC decoder](fec.md#ldpc) uses the confidence estimates to correct errors. In Balanced and Detailed modes, [BCH](fec.md#bch) can correct up to 12 remaining bit errors per block. The receiver then verifies a single CRC-32 checksum for the picture.
 
 Robust checks each quadrant independently. If a fade wipes out the second slot, the upper-right quadrant stays black. The other three can still appear.

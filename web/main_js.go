@@ -10,7 +10,7 @@ import (
 	"github.com/reynico/fries/picture"
 )
 
-var modes = map[string]burst.Profile{"robust": burst.QPSK, "balanced": burst.QAM16, "fast": burst.QAM64}
+var modes = map[string]burst.Profile{"robust": burst.QPSK, "balanced": burst.QAM16, "detailed": burst.QAM64}
 
 type reply = map[string]any
 

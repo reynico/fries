@@ -85,7 +85,7 @@ func TestCoffee(t *testing.T) {
 		mode  burst.Profile
 		floor float64
 	}{
-		{"robust", burst.QPSK, 22}, {"balanced", burst.QAM16, 23}, {"fast", burst.QAM64, 25},
+		{"robust", burst.QPSK, 22}, {"balanced", burst.QAM16, 23}, {"detailed", burst.QAM64, 25},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out := roundTrip(t, src, tc.mode)

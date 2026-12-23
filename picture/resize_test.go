@@ -23,7 +23,7 @@ func TestPhotoModes(t *testing.T) {
 		size    image.Point
 	}{
 		{"balanced", burst.QAM16, image.Pt(512, 384)},
-		{"fast", burst.QAM64, image.Pt(640, 480)},
+		{"detailed", burst.QAM64, image.Pt(640, 480)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Full-size lossless is too large. CRF 30 fits exactly.
