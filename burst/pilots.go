@@ -183,19 +183,26 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 		return f, nil
 	}
 
-	// The LDPC decoder updates the bit estimates in place for each block
-	// it tries. Use their signs to refine the filter once, then require a
-	// fresh decode with the same error correction and CRC.
+	// LDPC updates the bit estimates in place. Use their signs to refit
+	// once, or up to three times if a quadrant passed its CRC.
 	bits := make([]byte, len(metrics))
-	for i, m := range metrics {
-		if m < 0 {
-			bits[i] = 1
+	for pass := 0; pass < 3; pass++ {
+		for i, m := range metrics {
+			bits[i] = 0
+			if m < 0 {
+				bits[i] = 1
+			}
+		}
+		for i, v := range symbols(mode, bits) {
+			target[2*i] = v
+		}
+		metrics = demodulate(250)
+		f, err = partial.parse(mode, metrics)
+		if err == nil || partial.Call == "" {
+			break
 		}
 	}
-	for i, v := range symbols(mode, bits) {
-		target[2*i] = v
-	}
-	return partial.parse(mode, demodulate(250))
+	return f, err
 }
 
 // Estimate slow phase drift between the outer thirds of the frame.

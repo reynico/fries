@@ -70,7 +70,9 @@ A tuning error rotates the constellation. A gain change stretches or shrinks it.
 
 After removing any residual frequency sweep, the receiver tries a 33-tap equalizer. If decoding fails, it tries a 61-tap filter for longer echoes and, if needed, fits a filter at two samples per symbol. These [extra passes](../burst/pilots.go) over the same recording explain why some frames take longer to decode.
 
-At two samples per symbol, Robust refits the equalizer every 200 ms to follow changing echoes. If any quadrants are missing, the receiver uses the LDPC bit estimates to refit every 125 ms and checks each quadrant again.
+If a fade erases the end marker and too many pilots to measure clock drift, a clear Robust marker lets the receiver try the nominal symbol rate.
+
+At two samples per symbol, Robust refits the equalizer every 200 ms to follow changing echoes. It then uses the LDPC bit estimates to refine the fit every 125 ms. If some quadrants pass their checksums, it can repeat that step twice more on the same recording.
 
 Suppose the corrected point lands at I = +1.9, Q = +3 in the diagram’s units.
 
