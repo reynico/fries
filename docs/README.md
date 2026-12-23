@@ -16,7 +16,7 @@ Every 5 ms in the data section, FRIES sends one known symbol (a pilot) and nine 
 
 ## How many bytes fit?
 
-A constellation is the set of points the modem can transmit. Each data symbol selects one point. In 16-QAM, four bits select one of 16 points (2⁴ = 16). Fitting more points into the same average power puts them closer together, so a smaller error can move a symbol across a decision boundary.
+Each data symbol selects a combination of carrier amplitude and phase. Plotting all the choices gives a constellation. At the same average power, a larger constellation carries more bits per symbol but leaves less room for noise.
 
 ![Robust has 4 points, Balanced has 16 and Fast has 64. The plots use the same scale.](constellations.svg)
 
@@ -30,34 +30,42 @@ Fast uses three 16,200-bit blocks. Each carries 1,329 bytes plus error correctio
 
 Robust divides the picture into four quadrants. Each gets 225 pilot groups, or 1.125 seconds. Its 4,050 coded bits carry 337 whole bytes. A 9-byte header and a 4-byte checksum leave 324 bytes per quadrant.
 
-The [image encoder](../picture/fit.go) tries lossless AV1 first, then adjusts compression and resolution to fit the budget. The modem pads any unused space.
+The [image encoder](../picture/fit.go) tries lossless AV1 first, then adjusts compression and resolution to fit the budget. FRIES fills unused bytes with zeros before adding the parity bits used for forward error correction (FEC). These extra bits let the receiver repair errors without asking for a repeat.
 
-## One 16-QAM symbol
+See [padding and error correction](fec.md) for a worked example with a 1,000-byte image.
 
-The modem shuffles the coded bits before transmission. This spreads the damage from a short fade across the block. It also flips bits according to a known sequence to break up runs of padding.
+## How QAM turns bits into audio
 
-The [16-QAM mapper](../burst/qam.go) reads four bits at a time. For `11 10`, the first pair selects the horizontal coordinate I = +1. The second pair selects the vertical coordinate Q = +3.
+Quadrature amplitude modulation (QAM) combines two waves at the same frequency, a quarter cycle apart. The horizontal coordinate I (in phase) sets the amplitude of a cosine. The vertical coordinate Q (quadrature) sets the amplitude of a negative sine.
+
+In 16-QAM, each axis has four levels. Two bits select a level on each axis, giving 4 × 4 = 16 points. In 64-QAM, each axis has eight levels and takes three bits. Quadrature phase-shift keying (QPSK) uses two levels per axis. Its four points all have the same amplitude and differ only in phase.
+
+FRIES first shuffles the coded bits to spread the damage from a short fade (interleaving). It then flips bits according to a known sequence to break up runs of zeros (whitening).
+
+Suppose the [16-QAM mapper](../burst/qam.go) reads `11 10`. The first pair selects I = +1 and the second selects Q = +3.
 
 ![The circled 16-QAM point selects a unit cosine and a negative sine with three times its amplitude. The bottom trace shows their sum.](symbol.svg)
 
-Quadrature amplitude modulation (QAM) adds two waves a quarter cycle apart. The in-phase component I sets the amplitude of a cosine. The quadrature component Q sets the amplitude of a negative sine. At carrier phase θ, the sum is `I cos(θ) − Q sin(θ)`.
+At carrier phase θ, the two waves add up to `I cos(θ) − Q sin(θ)`. For this point the sum is `cos(θ) − 3 sin(θ)`, a single wave with amplitude √10 and a phase advance of about 71.6°.
 
-The traces show one carrier cycle at fixed levels. On each axis, the four levels (−3, −1, +1, +3) have a mean square of 5. The two axes together give 10, so FRIES divides both amplitudes by √10 for unit average symbol power.
+The traces show one carrier cycle at fixed levels, before scaling. On each axis, the four levels (−3, −1, +1, +3) have a mean square of 5. The two axes together give 10, so FRIES divides both amplitudes by √10 for unit average symbol power.
 
 A root-raised-cosine filter spreads each symbol over neighboring periods to limit bandwidth. With 20% roll-off, the nominal audio bandwidth is 2,000 × 1.2 = 2,400 Hz, or 300–2,700 Hz around the 1,500 Hz carrier.
 
 ## Recovering the picture
 
-The [receiver](../burst/receive.go) multiplies the audio by local copies of the two waves and filters each result to recover I and Q. A tuning error rotates the constellation. A gain change stretches or shrinks it. The training sequence and pilots let the receiver measure and correct both effects. An equalizer compensates for echoes.
+The [receiver](../burst/receive.go) separates the two components by multiplying the audio by a local cosine and a negative sine. In the cosine branch, the I term contains a factor of cos²(θ), which averages to 1/2. The Q term contains sin(θ) cos(θ), which averages to zero. Filtering out the components around twice the carrier frequency (3,000 Hz) leaves a scaled copy of I. The other branch recovers Q the same way.
+
+A tuning error rotates the constellation. A gain change stretches or shrinks it. The training sequence and pilots let the receiver measure and correct both effects. An equalizer compensates for echoes.
 
 Suppose the corrected point lands at I = +1.9, Q = +3 in the diagram’s units.
 
 ![The diamond at +1.9 falls just left of the midpoint between +1 and +3. The labels differ only in the underlined bit.](decision.svg)
 
-The two nearest points have labels `11 10` and `10 10`. Only the second bit differs. This labeling is called Gray code.
+The reading is slightly closer to `11 10` than to `10 10`. Only the second bit differs. This labeling is called Gray code.
 
 For each bit, the modem compares the squared distances to the nearest zero and one candidates. For the second bit here, the margin is `1.1² − 0.9² = 0.4`. At the transmitted point it would be `2² − 0² = 4`. With the same noise level, the decoder gives that bit one tenth as much weight.
 
-The modem reverses the bit flips and restores the original bit order. The [LDPC decoder](../burst/internal/fec/ldpc.go) uses the confidence estimates to correct bits that disagree with parity checks. Balanced and Fast then apply BCH error correction and check one CRC-32 for the entire picture.
+The modem reverses the bit flips and restores the original bit order. The [LDPC decoder](fec.md#ldpc) uses the confidence estimates to correct errors. In Balanced and Fast modes, [BCH](fec.md#bch) can correct up to 12 remaining bit errors per block. The receiver then verifies a single CRC-32 checksum for the picture.
 
 Robust checks each quadrant independently. If a fade wipes out the second slot, the upper-right quadrant stays black. The other three can still appear.
