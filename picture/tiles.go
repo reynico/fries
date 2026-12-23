@@ -43,7 +43,7 @@ func Render(f burst.Frame, decode func([]byte) (image.Image, error)) (*image.RGB
 	}
 	if src == nil {
 		if grid == 1 {
-			return nil, errors.New("Invalid AV1 image")
+			return nil, errors.New("invalid AV1 image")
 		}
 		return nil, errors.New("no decodable AV1 tiles")
 	}

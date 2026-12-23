@@ -173,6 +173,7 @@ function busy(on){
  if(on)editing(false)
 }
 function showStatus(id,text,error=false,...values){
+ if(error)text=text.charAt(0).toUpperCase()+text.slice(1)
  setLabel(el(id),text,...values)
  el(id).classList.toggle("error",error)
 }

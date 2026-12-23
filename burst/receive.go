@@ -9,7 +9,7 @@ import (
 
 const maxRecordingSeconds = 30
 
-var recordingTooLong = errors.New("use a recording up to " + strconv.Itoa(maxRecordingSeconds) + " seconds long")
+var errRecordingTooLong = errors.New("use a recording up to " + strconv.Itoa(maxRecordingSeconds) + " seconds long")
 
 func power(z complex128) float64 { return real(z)*real(z) + imag(z)*imag(z) }
 
@@ -145,9 +145,9 @@ func findStart(x []complex128, from int) (float64, bool) {
 func acquire(x []complex128) ([]complex128, int, error) {
 	if len(x) < endData*step-80 {
 		duration := strconv.FormatFloat(float64(len(x))/Rate, 'f', 2, 64)
-		return nil, 0, errors.New("Recording too short (" + duration + " s)")
+		return nil, 0, errors.New("recording too short (" + duration + " s)")
 	}
-	err := errors.New("No start marker detected")
+	err := errors.New("no start marker detected")
 	for from := 0; ; {
 		start, ok := findStart(x, from)
 		if !ok {
@@ -155,7 +155,7 @@ func acquire(x []complex128) ([]complex128, int, error) {
 		}
 		nominal := int(start) + endData*step
 		if nominal-80 > len(x) {
-			return nil, 0, errors.New("Recording ended early")
+			return nil, 0, errors.New("recording ended early")
 		}
 		end, locked := peak(x, ending, nominal-80, nominal+80)
 		interval := (end - start) / endData
@@ -163,7 +163,7 @@ func acquire(x []complex128) ([]complex128, int, error) {
 			if estimate, good := pilotInterval(x, start); good {
 				interval = estimate
 			} else if !locked {
-				err = errors.New("Lost frame timing")
+				err = errors.New("lost frame timing")
 				from = int(start) + training*step
 				continue
 			}
@@ -235,7 +235,7 @@ func equalize(z []complex128) []complex128 {
 // Receive needs only the recorded audio. It identifies the mode on air.
 func Receive(pcm []int16) (Frame, error) {
 	if len(pcm) > maxRecordingSeconds*Rate {
-		return Frame{}, recordingTooLong
+		return Frame{}, errRecordingTooLong
 	}
 	x := downconvert(pcm)
 	samples, start, err := acquire(x)
@@ -244,7 +244,7 @@ func Receive(pcm []int16) (Frame, error) {
 	}
 	z := equalize(samples)
 	if z == nil {
-		return Frame{}, invalid
+		return Frame{}, errInvalid
 	}
 	var best float64
 	var mode Profile
@@ -265,7 +265,7 @@ func Receive(pcm []int16) (Frame, error) {
 			energy += power(v)
 		}
 		if mode != QAM64 || best < .5*math.Sqrt(profileLen*energy) {
-			return Frame{}, invalid
+			return Frame{}, errInvalid
 		}
 	}
 
@@ -297,5 +297,5 @@ func Receive(pcm []int16) (Frame, error) {
 	if partial.Call != "" {
 		return partial, nil
 	}
-	return Frame{}, invalid
+	return Frame{}, errInvalid
 }

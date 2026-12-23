@@ -1,4 +1,4 @@
-import {readFile} from "node:fs/promises"
+import {readFile,readdir} from "node:fs/promises"
 import assert from "node:assert/strict"
 import {chromium} from "playwright-core"
 
@@ -22,10 +22,31 @@ async function save(id,name){
  await (await download).saveAs(dir+"/"+name)
 }
 
+// Check the actual Go messages, including those with a duration or byte count.
+async function goErrors(){
+ const messages=[]
+ for(const dir of ["../burst","../picture","."]){
+  for(const file of await readdir(dir)){
+   if(!file.endsWith(".go")||file.endsWith("_test.go"))continue
+   const src=await readFile(dir+"/"+file,"utf8")
+   if(src.startsWith("//go:build !js"))continue
+   for(const [,prefix,suffix] of src.matchAll(/errors\.New\("([^"]*)"(?: \+ .*? \+ "([^"]*)")?\)/g)){
+    messages.push(suffix===undefined?prefix:prefix+"30"+suffix)
+   }
+  }
+ }
+ return messages
+}
+
 try{
  await page.goto(url)
  assert.equal(await page.getAttribute("html","lang"),"es")
  assert.equal(await page.textContent("#upload"),"Abrir foto")
+ const untranslated=await page.evaluate(messages=>messages.filter(message=>{
+  const key=message[0].toUpperCase()+message.slice(1)
+  return translate(key)===key
+ }),await goErrors())
+ assert.deepEqual(untranslated,[])
  await page.click("#language button[lang=en]")
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
  await page.context().setOffline(true)

@@ -47,7 +47,7 @@ type Frame struct {
 	Tiles   [4][]byte // QPSK, in reading order. Missing tiles are nil.
 }
 
-var invalid = errors.New("Frame check failed")
+var errInvalid = errors.New("frame check failed")
 
 func validCallsign(call string) bool {
 	if len(call) == 0 || len(call) > 12 {
@@ -110,7 +110,7 @@ func (partial *Frame) parse(mode Profile, metrics []float64) (Frame, error) {
 	for len(metrics) > 0 {
 		block, ok := fec.Decode(metrics[:fec.Bits])
 		if !ok {
-			return Frame{}, invalid
+			return Frame{}, errInvalid
 		}
 		data = append(data, block...)
 		metrics = metrics[fec.Bits:]
@@ -120,7 +120,7 @@ func (partial *Frame) parse(mode Profile, metrics []float64) (Frame, error) {
 	checksum := binary.BigEndian.Uint32(data[28:])
 	clear(data[28:32])
 	if string(data[:2]) != "B5" || Profile(data[2]) != mode || !validCallsign(call) || length < 1 || length > mode.Capacity() || crc32.ChecksumIEEE(data) != checksum {
-		return Frame{}, invalid
+		return Frame{}, errInvalid
 	}
 	return Frame{Mode: mode, Call: call, Payload: data[header : header+length]}, nil
 }

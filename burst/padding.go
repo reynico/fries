@@ -60,7 +60,7 @@ func decodePadded(raw []complex128) (Frame, error) {
 			half++
 		}
 	}
-	return Frame{}, invalid
+	return Frame{}, errInvalid
 }
 
 // Search only the systematic data, never the header or parity. A suffix

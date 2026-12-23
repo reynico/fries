@@ -121,13 +121,13 @@ func TestRecordingLimit(t *testing.T) {
 	if _, err := ReadWAV(WAV(x[:30*Rate])); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ReadWAV(WAV(x)); err != recordingTooLong {
+	if _, err := ReadWAV(WAV(x)); err != errRecordingTooLong {
 		t.Fatal("WAV limit", err)
 	}
-	if _, err := ReadMicrophone(make([]byte, 4*(30*44100+1)), 44100); err != recordingTooLong {
+	if _, err := ReadMicrophone(make([]byte, 4*(30*44100+1)), 44100); err != errRecordingTooLong {
 		t.Fatal("microphone limit", err)
 	}
-	if _, err := Receive(x); err != recordingTooLong {
+	if _, err := Receive(x); err != errRecordingTooLong {
 		t.Fatal("PCM limit", err)
 	}
 }

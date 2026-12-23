@@ -77,7 +77,7 @@ func run(action, call string, rate int, data js.Value) (reply, error) {
 		img, err := picture.Render(f, func(b []byte) (image.Image, error) {
 			img := data.Call("decode", bytesToJS(b))
 			if img.IsNull() {
-				return nil, errors.New("Invalid AV1 image")
+				return nil, errors.New("invalid AV1 image")
 			}
 			w, h := img.Get("width").Int(), img.Get("height").Int()
 			return &image.RGBA{Pix: bytesFromJS(img.Get("data")), Stride: w * 4, Rect: image.Rect(0, 0, w, h)}, nil

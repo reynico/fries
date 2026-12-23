@@ -7,7 +7,7 @@ import (
 )
 
 var le = binary.LittleEndian
-var invalidAudio = errors.New("use a 16-bit PCM WAV (mono or stereo, 8–96 kHz)")
+var errInvalidAudio = errors.New("use a 16-bit PCM WAV (mono or stereo, 8–96 kHz)")
 
 func WAV(x []int16) []byte {
 	b := make([]byte, 44+2*len(x))
@@ -31,25 +31,25 @@ func WAV(x []int16) []byte {
 
 func ReadWAV(b []byte) ([]int16, error) {
 	if len(b) < 12 || string(b[:4]) != "RIFF" || string(b[8:12]) != "WAVE" {
-		return nil, invalidAudio
+		return nil, errInvalidAudio
 	}
 	var channels, rate int
 	for b = b[12:]; len(b) >= 8; {
 		n := int(le.Uint32(b[4:]))
 		if n < 0 || n > len(b)-8 {
-			return nil, invalidAudio
+			return nil, errInvalidAudio
 		}
 		chunk := b[8 : 8+n]
 		switch string(b[:4]) {
 		case "fmt ":
 			if n < 16 || le.Uint16(chunk) != 1 || le.Uint16(chunk[14:]) != 16 {
-				return nil, invalidAudio
+				return nil, errInvalidAudio
 			}
 			channels = int(le.Uint16(chunk[2:]))
 			rate = int(le.Uint32(chunk[4:]))
 		case "data":
 			if channels != 1 && channels != 2 || n%(channels*2) != 0 {
-				return nil, invalidAudio
+				return nil, errInvalidAudio
 			}
 			return resample(rate, n/(channels*2), func(i int) float64 {
 				p := chunk[i*channels*2:]
@@ -65,13 +65,13 @@ func ReadWAV(b []byte) ([]int16, error) {
 		}
 		b = b[8+n+n%2:]
 	}
-	return nil, invalidAudio
+	return nil, errInvalidAudio
 }
 
 // ReadMicrophone accepts mono little-endian float32 samples from Web Audio.
 func ReadMicrophone(b []byte, rate int) ([]int16, error) {
 	if len(b)%4 != 0 {
-		return nil, invalidAudio
+		return nil, errInvalidAudio
 	}
 	return resample(rate, len(b)/4, func(i int) float64 {
 		s := math.Float32frombits(le.Uint32(b[4*i:]))
@@ -85,10 +85,10 @@ func ReadMicrophone(b []byte, rate int) ([]int16, error) {
 // Interpolate fractional positions and average over the decimation interval.
 func resample(rate, n int, at func(int) float64) ([]int16, error) {
 	if rate < 8000 || rate > 96000 || n < 1 {
-		return nil, invalidAudio
+		return nil, errInvalidAudio
 	}
 	if n > maxRecordingSeconds*rate {
-		return nil, recordingTooLong
+		return nil, errRecordingTooLong
 	}
 	out := make([]int16, int(int64(n)*Rate/int64(rate)))
 	step := float64(rate) / Rate

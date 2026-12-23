@@ -80,7 +80,7 @@ func (partial *Frame) parseTiles(metrics []float64) (Frame, error) {
 		partial.Tiles[i] = d[tileHeader : tileHeader+n]
 	}
 	if !complete {
-		return Frame{}, invalid
+		return Frame{}, errInvalid
 	}
 	return *partial, nil
 }

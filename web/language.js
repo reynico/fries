@@ -56,13 +56,22 @@ const spanish={
  "Could not open image.":"No se pudo abrir la imagen.",
  "Radio unavailable. Reload the page.":"Radio no disponible. Volvé a cargar la página.",
  "Input too large (20 MiB maximum)":"El archivo supera el límite de 20 MiB.",
+ "QPSK requires separate streams":"QPSK necesita un flujo por cuadrante.",
+ "Invalid tile size":"Tamaño de cuadrante no válido.",
+ "Tiles require QPSK":"Los cuadrantes requieren QPSK.",
+ "Invalid profile or payload size":"Modo o tamaño de datos no válido.",
+ "Unknown transmit mode":"Modo de transmisión desconocido.",
+ "Invalid frame dimensions":"Dimensiones de imagen no válidas.",
+ "Missing AV1 encoder":"Falta el codificador AV1.",
+ "Unknown radio operation":"Operación de radio desconocida.",
+ "Scan up to one second of microphone audio":"El análisis admite hasta un segundo de audio.",
  "Invalid AV1 image":"Imagen AV1 no válida",
  "AV1 encoding failed":"Falló la codificación AV1",
- "no decodable AV1 tiles":"No se pudo decodificar ningún cuadrante.",
- "inconsistent tile dimensions":"Los cuadrantes tienen tamaños distintos.",
- "enter a callsign of 1–12 letters, digits or slashes":"Usá de 1 a 12 letras, números o barras en el indicativo.",
- "use a 16-bit PCM WAV (mono or stereo, 8–96 kHz)":"Usá un WAV PCM de 16 bits (mono o estéreo, 8–96 kHz).",
- "use a recording up to 30 seconds long":"Usá una grabación de hasta 30 segundos.",
+ "No decodable AV1 tiles":"No se pudo decodificar ningún cuadrante.",
+ "Inconsistent tile dimensions":"Los cuadrantes tienen tamaños distintos.",
+ "Enter a callsign of 1–12 letters, digits or slashes":"Usá de 1 a 12 letras, números o barras en el indicativo.",
+ "Use a 16-bit PCM WAV (mono or stereo, 8–96 kHz)":"Usá un WAV PCM de 16 bits (mono o estéreo, 8–96 kHz).",
+ "Use a recording up to 30 seconds long":"Usá una grabación de hasta 30 segundos.",
  "Frame check failed":"Falló la verificación de la trama",
  "No start marker detected":"No se detectó el inicio de la trama",
  "Recording ended early":"La grabación terminó antes de tiempo",
@@ -74,7 +83,7 @@ function translate(message){
  if(Object.hasOwn(spanish,message))return spanish[message]
  return message
   .replace(/^Recording too short /,"Grabación demasiado corta ")
-  .replace(/^cannot fit image in (\d+) bytes$/,"La imagen supera los $1 bytes.")
+  .replace(/^Cannot fit image in (\d+) bytes$/,"La imagen supera los $1 bytes.")
 }
 
 // Keep the original labels so switching languages preserves a live reception.
