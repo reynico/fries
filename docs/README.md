@@ -72,7 +72,7 @@ After removing any residual frequency sweep, the receiver tries a 33-tap equaliz
 
 If a fade erases the end marker and too many pilots to measure clock drift, a clear Robust marker lets the receiver try the nominal symbol rate.
 
-At two samples per symbol, Robust refits the equalizer every 200 ms to follow changing echoes. It then uses the LDPC bit estimates to refine the fit every 125 ms. If some quadrants pass their checksums, it can repeat that step twice more on the same recording.
+Robust first fits a filter every 160 ms. If a quadrant fails, the receiver uses the LDPC confidence estimates to reconstruct the transmitted symbols. It [estimates the echoes](../burst/echo.go) every 64 ms, subtracts the predicted signal and uses the difference to correct the symbols. It does this up to eight times within the same frame. Each quadrant still needs a valid CRC.
 
 Suppose the corrected point lands at I = +1.9, Q = +3 in the diagram’s units.
 

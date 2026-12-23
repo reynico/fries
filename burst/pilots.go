@@ -167,42 +167,36 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 		x[i] *= cmplx.Rect(1, -drift*float64(i))
 	}
 
-	demodulate := func(block int) []float64 {
-		if mode != QPSK {
-			return softBits(mode, filterFractional(x, target))
+	if mode == QPSK {
+		z := filterBlocks(x, target, 22, 320, 2, .06)
+		for pass := 0; ; pass++ {
+			metrics := softBits(mode, z)
+			useTilePadding(metrics)
+			f, err := partial.parseTiles(metrics)
+			if err == nil || pass == 8 {
+				return f, err
+			}
+			// LDPC updates the bit estimates in place, even if a CRC failed.
+			estimateQPSK(target, metrics)
+			z = cancelEchoes(x, target)
 		}
-		// Refit every 200 ms, then every 125 ms with the extra symbol estimates.
-		z := filterBlocks(x, target, 20, block, 2, .005)
-		metrics := softBits(mode, z)
-		useTilePadding(metrics)
-		return metrics
 	}
-	metrics := demodulate(400)
+
+	metrics := softBits(mode, filterFractional(x, target))
 	f, err := partial.parse(mode, metrics)
 	if err == nil {
 		return f, nil
 	}
-
-	// LDPC updates the bit estimates in place. Use their signs to refit
-	// once, or up to three times if a quadrant passed its CRC.
 	bits := make([]byte, len(metrics))
-	for pass := 0; pass < 3; pass++ {
-		for i, m := range metrics {
-			bits[i] = 0
-			if m < 0 {
-				bits[i] = 1
-			}
-		}
-		for i, v := range symbols(mode, bits) {
-			target[2*i] = v
-		}
-		metrics = demodulate(250)
-		f, err = partial.parse(mode, metrics)
-		if err == nil || partial.Call == "" {
-			break
+	for i, m := range metrics {
+		if m < 0 {
+			bits[i] = 1
 		}
 	}
-	return f, err
+	for i, v := range symbols(mode, bits) {
+		target[2*i] = v
+	}
+	return partial.parse(mode, softBits(mode, filterFractional(x, target)))
 }
 
 // Estimate slow phase drift between the outer thirds of the frame.

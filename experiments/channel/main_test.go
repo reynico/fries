@@ -77,11 +77,12 @@ func TestReplay(t *testing.T) {
 }
 
 func TestFadingEcho(t *testing.T) {
-	testFadingEcho(t, 700)
-	testFadingEcho(t, 3000)
+	testFadingEcho(t, 700, 17, 37)
+	testFadingEcho(t, 3000, 17, 37)
+	testFadingEcho(t, 3000, 22, 44)
 }
 
-func testFadingEcho(t *testing.T, noise float64) {
+func testFadingEcho(t *testing.T, noise float64, first, second int) {
 	t.Helper()
 	// Three arrivals. One drifts 0.7 Hz relative to the others.
 	want := burst.Frame{Mode: burst.QPSK, Call: "TEST"}
@@ -100,17 +101,17 @@ func testFadingEcho(t *testing.T, noise float64) {
 	}
 	a, b := shift(x, 13, 0), shift(x, 13.7, 0)
 	for i, v := range a {
-		if i >= 17 {
-			v += .95 * b[i-17]
+		if i >= first {
+			v += .95 * b[i-first]
 		}
-		if i >= 37 {
-			v += .75 * a[i-37]
+		if i >= second {
+			v += .75 * a[i-second]
 		}
 		pcm[i] = int16(.43*v + noise*rng.NormFloat64())
 	}
 	// Any of the three paths can have the strongest training sequence.
 	start, ok := burst.FrameStart(pcm[:burst.Rate/2])
-	if !ok || (start != 0 && start != 17 && start != 37) {
+	if !ok || (start != 0 && start != first && start != second) {
 		t.Fatalf("frame start %d, locked %v", start, ok)
 	}
 	got, err := burst.Receive(pcm[start:])
@@ -118,6 +119,6 @@ func testFadingEcho(t *testing.T, noise float64) {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("lost or changed a quadrant at noise level %g", noise)
+		t.Fatalf("lost or changed a quadrant at delays %d, %d with noise level %g", first, second, noise)
 	}
 }
