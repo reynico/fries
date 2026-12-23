@@ -24,7 +24,9 @@ Balanced and Fast apply BCH first, then LDPC. The LDPC code protects both the da
 | BCH | 168 | 10,800 bits |
 | LDPC | 5,400 | 16,200 bits |
 
-The LDPC code rate is 10,800 / 16,200 = 2/3. The receiver decodes LDPC first, then passes the first 10,800 bits to BCH.
+The LDPC code rate is 10,800 / 16,200 = 2/3. Including BCH, the overall code rate for Balanced and Fast is 10,632 / 16,200 ≈ 0.656.
+
+The receiver decodes LDPC first, then passes the first 10,800 bits to BCH.
 
 ## LDPC
 

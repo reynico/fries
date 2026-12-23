@@ -2,15 +2,25 @@
 
 A FRIES frame lasts five seconds at 2,000 baud. Each of its 10,000 symbol periods lasts 0.5 ms, or six samples at 12 kHz.
 
+## Choosing a mode
+
+- Use Robust on fading HF paths. Each quadrant decodes independently.
+- Use Balanced when echoes are present but the signal is steady.
+- Use Fast on clean, stable paths for the most image detail.
+
+In [simulated white noise](../experiments/channel/README.md#white-noise), Robust decoded all four quadrants in 100 of 100 frames at about 3 dB SNR in 2.5 kHz. Fading can erase quadrants even at higher SNR.
+
 ## Frame timing
 
-| Time | Signal | Purpose |
+| Nominal time | Signal | Purpose |
 | --- | --- | --- |
-| 0–240 ms | Leader | Gives the audio path time to open |
+| 0–240 ms | Leader (1,500 Hz tone) | Gives VOX time to key the transmitter |
 | 240–400 ms | Training sequence | Establishes timing, frequency and gain |
 | 400–450 ms | Mode marker | Identifies the constellation |
 | 450–4,950 ms | Pilots and data | Carries the picture and provides a reference every 5 ms |
 | 4,950–5,000 ms | End marker and guard | Checks clock drift and lets the last pulse decay |
+
+The leader has a 10 ms ramp at each end. The first training pulse starts as the tone ends at 236 ms and is centered at 240 ms.
 
 Every 5 ms in the data section, FRIES sends one known symbol (a pilot) and nine data symbols. That leaves 900 × 9 = 8,100 data symbols per picture.
 
@@ -40,7 +50,7 @@ Quadrature amplitude modulation (QAM) combines two waves at the same frequency, 
 
 In 16-QAM, each axis has four levels. Two bits select a level on each axis, giving 4 × 4 = 16 points. In 64-QAM, each axis has eight levels and takes three bits. Quadrature phase-shift keying (QPSK) uses two levels per axis. Its four points all have the same amplitude and differ only in phase.
 
-FRIES first shuffles the coded bits to spread the damage from a short fade (interleaving). It then flips bits according to a known sequence to break up runs of zeros (whitening).
+Interleaving spreads the damage from a short fade by shuffling the coded bits. Balanced and Fast shuffle across all 8,100 data symbols. Robust keeps each quadrant’s bits within its own 1.125-second slot. All three modes then flip bits according to a known sequence to break up runs of zeros (whitening).
 
 Suppose the [16-QAM mapper](../burst/qam.go) reads `11 10`. The first pair selects I = +1 and the second selects Q = +3.
 
@@ -56,7 +66,9 @@ A root-raised-cosine filter spreads each symbol over neighboring periods to limi
 
 The [receiver](../burst/receive.go) separates the two components by multiplying the audio by a local cosine and a negative sine. In the cosine branch, the I term contains a factor of cos²(θ), which averages to 1/2. The Q term contains sin(θ) cos(θ), which averages to zero. Filtering out the components around twice the carrier frequency (3,000 Hz) leaves a scaled copy of I. The other branch recovers Q the same way.
 
-A tuning error rotates the constellation. A gain change stretches or shrinks it. The training sequence and pilots let the receiver measure and correct both effects. An equalizer compensates for echoes.
+A tuning error rotates the constellation. A gain change stretches or shrinks it. The receiver uses the training sequence to estimate both effects and the pilots to track changes during the frame.
+
+After removing any residual frequency sweep, the receiver tries a 33-tap equalizer. If decoding fails, it tries a 61-tap filter for longer echoes and, if needed, fits a filter at two samples per symbol. These [extra passes](../burst/pilots.go) over the same recording explain why some frames take longer to decode.
 
 Suppose the corrected point lands at I = +1.9, Q = +3 in the diagram’s units.
 
