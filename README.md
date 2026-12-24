@@ -4,6 +4,12 @@
 
 Send and receive color images over radio. Each transmission takes five seconds. [How FRIES works](docs/README.md)
 
+| Balanced | Detailed | Balanced |
+| --- | --- | --- |
+| ![An espresso cup with the caption CQ CQ LU3ARN, received in Balanced mode.](docs/received-balanced.png) | ![The same cup received in Detailed mode, with more detail in the cloth and the wood.](docs/received-detailed.png) | ![A sunset over the sea with the caption CQ CQ LU3ARN, received in Balanced mode.](docs/received-sunset.png) |
+
+Received on 40 m, through a WebSDR on 7,037 kHz.
+
 ```sh
 docker compose up --build
 ```
