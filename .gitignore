@@ -1,4 +1,5 @@
 .DS_Store
+/data/
 /experiments/cards/output/
 /dist/
 /.wrangler/
