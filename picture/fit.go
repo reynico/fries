@@ -4,19 +4,18 @@ package picture
 
 import (
 	"errors"
-	"image"
 	"slices"
 	"strconv"
 
 	"github.com/reynico/fries/burst"
 )
 
-// Encoder scales a source to w × h, then encodes crop as one AV1 still.
+// Encoder scales a source to w × h and encodes it as one AV1 still.
 // CRF 0 requests lossless encoding. Each call must return independent bytes.
-type Encoder func(w, h int, crop image.Rectangle, crf int) ([]byte, error)
+type Encoder func(w, h, crf int) ([]byte, error)
 
 // Fit chooses the resolution and quality for an image already scaled to
-// fit within 640 × 480. The encoder may run several times per quadrant.
+// fit within 640 × 480. The encoder may run several times.
 func Fit(width, height int, call string, mode burst.Profile, encode Encoder) (burst.Frame, error) {
 	return Caption{}.Fit(width, height, call, mode, encode)
 }
@@ -38,51 +37,37 @@ func (c Caption) Fit(width, height int, call string, mode burst.Profile, encode 
 	if err != nil {
 		return burst.Frame{}, err
 	}
-	var target int
-	grid, maxCRF := 1, 52
-	limit := mode.Capacity()
+	target, maxCRF := fullSize, 52
 	switch mode {
 	case burst.QPSK:
-		// A single busy quadrant can force all four to shrink.
-		target, grid, limit, maxCRF = 320, 2, burst.TileCapacity, 60
+		target, maxCRF = 320, 60
 	case burst.QAM16:
 		target = 512
 	case burst.QAM64:
-		target = fullSize
 	default:
 		return burst.Frame{}, errors.New("unknown transmit mode")
 	}
-	limit -= len(prefix)
+	limit := mode.Capacity() - len(prefix)
 
-	// Try the same scale across the grid. An empty slice means a region overflowed.
-	scaled := func(d, size int) int { return max(1, (d*size+fullSize*grid/2)/(fullSize*grid)) }
-	region := func(w, h, i int) image.Rectangle { return image.Rect(0, 0, w, h).Add(image.Pt(i%grid*w, i/grid*h)) }
-	try := func(size, crf int) ([][]byte, error) {
-		w, h := scaled(width, size), scaled(height, size)
-		streams := make([][]byte, grid*grid)
-		for i := range streams {
-			crop := region(w, h, i)
-			b, err := encode(w*grid, h*grid, crop, crf)
-			if err != nil {
-				return nil, err
-			}
-			if len(b) == 0 || len(b) > limit {
-				return nil, nil
-			}
-			streams[i] = b
+	// A nil stream means the image exceeded the budget.
+	scaled := func(d, size int) int { return max(1, (d*size+fullSize/2)/fullSize) }
+	try := func(size, crf int) ([]byte, error) {
+		b, err := encode(scaled(width, size), scaled(height, size), crf)
+		if err != nil || len(b) == 0 || len(b) > limit {
+			return nil, err
 		}
-		return streams, nil
+		return b, nil
 	}
-	// Try lossless first. Simple graphics may still fit at full size with light compression.
+	// Try lossless first. In Robust, simple graphics may still fit at full size with light compression.
 	size, q := fullSize, 0
 	best, err := try(size, q)
-	if err == nil && best == nil && grid == 2 {
+	if err == nil && best == nil && mode == burst.QPSK {
 		q = 8
 		best, err = try(size, q)
 	}
 	if err == nil && best == nil {
 		q = maxCRF
-		size, best, err = fitSize(target, func(size int) ([][]byte, error) { return try(size, q) })
+		size, best, err = fitSize(target, func(size int) ([]byte, error) { return try(size, q) })
 	}
 	if err != nil {
 		return burst.Frame{}, err
@@ -91,40 +76,24 @@ func (c Caption) Fit(width, height int, call string, mode burst.Profile, encode 
 		return burst.Frame{}, errors.New("cannot fit image in " + strconv.Itoa(mode.Capacity()) + " bytes")
 	}
 
-	// Spend the remaining bytes in each region on detail.
-	w, h := scaled(width, size), scaled(height, size)
-	for i := range best {
-		crop := region(w, h, i)
-		low, high := -1, q
-		for low+1 < high {
-			mid := (low + high) / 2
-			b, err := encode(w*grid, h*grid, crop, mid)
-			if err != nil {
-				return burst.Frame{}, err
-			}
-			if len(b) > 0 && len(b) <= limit {
-				high, best[i] = mid, b
-			} else {
-				low = mid
-			}
+	// Spend the remaining bytes on detail.
+	for low, high := -1, q; low+1 < high; {
+		mid := (low + high) / 2
+		b, err := try(size, mid)
+		if err != nil {
+			return burst.Frame{}, err
+		}
+		if b != nil {
+			high, best = mid, b
+		} else {
+			low = mid
 		}
 	}
-	if len(prefix) != 0 {
-		for i, stream := range best {
-			best[i] = slices.Concat(prefix, stream)
-		}
-	}
-	frame := burst.Frame{Mode: mode, Call: call}
-	if grid == 2 {
-		copy(frame.Tiles[:], best)
-	} else {
-		frame.Payload = best[0]
-	}
-	return frame, nil
+	return burst.Frame{Mode: mode, Call: call, Payload: slices.Concat(prefix, best)}, nil
 }
 
-// Search below the target only if its largest region exceeds the budget.
-func fitSize(target int, try func(int) ([][]byte, error)) (int, [][]byte, error) {
+// Search below the target only if it exceeds the budget.
+func fitSize(target int, try func(int) ([]byte, error)) (int, []byte, error) {
 	best, err := try(target)
 	if best != nil || err != nil {
 		return target, best, err
@@ -132,12 +101,12 @@ func fitSize(target int, try func(int) ([][]byte, error)) (int, [][]byte, error)
 	size := 0
 	for upper := target; upper-size > 8; {
 		mid := (size + upper) / 2
-		streams, err := try(mid)
+		b, err := try(mid)
 		if err != nil {
 			return 0, nil, err
 		}
-		if streams != nil {
-			size, best = mid, streams
+		if b != nil {
+			size, best = mid, b
 		} else {
 			upper = mid
 		}

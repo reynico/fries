@@ -9,17 +9,8 @@ import (
 )
 
 func fullFrame(mode Profile) Frame {
-	rng := rand.New(rand.NewSource(27))
-	f := Frame{Mode: mode, Call: "TEST"}
-	if mode == QPSK {
-		for i := range f.Tiles {
-			f.Tiles[i] = make([]byte, TileCapacity)
-			rng.Read(f.Tiles[i])
-		}
-	} else {
-		f.Payload = make([]byte, mode.Capacity())
-		rng.Read(f.Payload)
-	}
+	f := Frame{Mode: mode, Call: "TEST", Payload: make([]byte, mode.Capacity())}
+	rand.New(rand.NewSource(27)).Read(f.Payload)
 	return f
 }
 
@@ -66,13 +57,18 @@ func TestCallsignAlphabet(t *testing.T) {
 }
 
 func TestReject(t *testing.T) {
-	for _, mode := range []Profile{1, QPSK} {
+	for _, mode := range []Profile{-1, 0, 4} {
 		if _, err := Transmit(Frame{Mode: mode, Call: "TEST", Payload: []byte("image")}); err == nil {
-			t.Fatal("accepted a single payload for profile", mode)
+			t.Fatal("accepted profile", mode)
 		}
 	}
-	if _, err := Transmit(Frame{Mode: QAM16, Call: "TEST", Payload: make([]byte, QAM16.Capacity()+1)}); err == nil {
-		t.Fatal("oversized packet")
+	for _, mode := range profiles {
+		if _, err := Transmit(Frame{Mode: mode, Call: "TEST", Payload: make([]byte, mode.Capacity()+1)}); err == nil {
+			t.Fatal("oversized packet")
+		}
+		if _, err := Transmit(Frame{Mode: mode, Call: "TEST"}); err == nil {
+			t.Fatal("empty packet")
+		}
 	}
 	if _, err := Receive(make([]int16, Samples)); err == nil {
 		t.Fatal("silence")
@@ -132,84 +128,24 @@ func TestRecordingLimit(t *testing.T) {
 	}
 }
 
-func TestTileLoss(t *testing.T) {
-	sent := Frame{Mode: QPSK, Call: "////////////"}
-	rng := rand.New(rand.NewSource(8))
-	for i, n := range []int{1, 255, 256, TileCapacity} {
-		sent.Tiles[i] = make([]byte, n)
-		rng.Read(sent.Tiles[i])
-	}
+func TestLongFade(t *testing.T) {
+	sent := fullFrame(QPSK)
 	pcm, err := Transmit(sent)
-	if err != nil || len(pcm) != Samples {
-		t.Fatal(err, len(pcm))
+	if err != nil {
+		t.Fatal(err)
 	}
-	// Blank every combination of the four slots, keeping sync and trailer.
-	const slot = groups * groupLen * step / 4
-	for mask := range 16 {
+	// Replace one second of the picture with noise, at four positions.
+	const first, last = leader + startData*step, leader + endData*step - Rate
+	rng := rand.New(rand.NewSource(5))
+	for i := range 4 {
 		audio := append([]int16(nil), pcm...)
-		for i := range sent.Tiles {
-			if mask&(1<<i) != 0 {
-				k := leader + startData*step + i*slot
-				clear(audio[k : k+slot])
-			}
+		k := first + i*(last-first)/3
+		for j := k; j < k+Rate; j++ {
+			audio[j] = int16(rng.Intn(20001) - 10000)
 		}
 		got, err := Receive(audio)
-		if mask == 15 {
-			if err == nil {
-				t.Fatal("accepted empty frame")
-			}
-			continue
-		}
-		if err != nil || got.Mode != sent.Mode || got.Call != sent.Call {
-			t.Fatalf("mask %04b: %s %v", mask, got.Call, err)
-		}
-		for i, want := range sent.Tiles {
-			if mask&(1<<i) != 0 {
-				want = nil
-			}
-			if !bytes.Equal(got.Tiles[i], want) {
-				t.Fatalf("mask %04b, tile %d", mask, i)
-			}
-		}
-	}
-	sent.Tiles[2] = nil
-	if _, err := Transmit(sent); err == nil {
-		t.Fatal("transmitted incomplete frame")
-	}
-	sent.Tiles[2] = make([]byte, TileCapacity+1)
-	if _, err := Transmit(sent); err == nil {
-		t.Fatal("transmitted oversized tile")
-	}
-}
-
-func TestTileChecks(t *testing.T) {
-	f := Frame{Mode: QPSK, Call: "TEST/P", Tiles: [4][]byte{{1}, {2}, {3}, {4}}}
-	a, err := f.encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.Call = "OTHER"
-	b, err := f.encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	n := len(a) / 4
-	// Keep the first tile, swap two slots and splice a foreign fourth tile.
-	for i := range n {
-		a[n+i], a[2*n+i] = a[2*n+i], a[n+i]
-	}
-	copy(a[3*n:], b[3*n:])
-	scores := make([]float64, len(a))
-	for i, v := range a {
-		scores[i] = 1 - 2*float64(v)
-	}
-	var partial Frame
-	if _, err := partial.parse(QPSK, scores); err == nil || partial.Call != "TEST/P" || !bytes.Equal(partial.Tiles[0], []byte{1}) {
-		t.Fatal("expected only first tile")
-	}
-	for _, tile := range partial.Tiles[1:] {
-		if tile != nil {
-			t.Fatal("accepted misplaced or foreign tile")
+		if err != nil || !reflect.DeepEqual(got, sent) {
+			t.Fatalf("lost the frame with a gap at %d: %v", k, err)
 		}
 	}
 }
@@ -265,31 +201,5 @@ func TestPaddingLimit(t *testing.T) {
 	}
 	if _, err := decodePadded(downconvert(x)[leader:], 0); err == nil {
 		t.Fatal("accepted a payload beyond the padding estimate")
-	}
-}
-
-func TestTilePadding(t *testing.T) {
-	f := fullFrame(QPSK)
-	for i := range 4 {
-		f.Tiles[i] = f.Tiles[i][:110+i*8]
-	}
-	bits, err := f.encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := rand.New(rand.NewSource(7))
-	metrics := make([]float64, len(bits))
-	for i, b := range bits {
-		metrics[i] = 1 - 2*float64(b) + .82*r.NormFloat64()
-	}
-	var partial Frame
-	if _, err := partial.parse(QPSK, append([]float64(nil), metrics...)); err == nil {
-		t.Fatal("expected uncorrectable errors without padding")
-	}
-	useTilePadding(metrics)
-	partial = Frame{}
-	got, err := partial.parse(QPSK, metrics)
-	if err != nil || !reflect.DeepEqual(got, f) {
-		t.Fatal("lost padded tile", err)
 	}
 }

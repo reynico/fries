@@ -22,7 +22,7 @@ Your callsign travels with every image. On photos it appears only if you include
 
 | TX mode | Modulation | Photo + caption | Photo target |
 | --- | --- | ---: | ---: |
-| Robust | QPSK | 4 × 324 bytes | 320 × 240 |
+| Robust | QPSK | 1,297 bytes | 320 × 240 |
 | Balanced | 16-QAM | 2,626 bytes | 512 × 384 |
 | Detailed | 64-QAM | 3,955 bytes | 640 × 480 |
 
@@ -30,7 +30,7 @@ Balanced is the default. Use Detailed for clean signals and Robust for fading li
 
 ## Receive
 
-FRIES detects the mode automatically. The preview enlarges photos up to 1.5× their encoded size. Saved PNGs are 640 × 480. In Robust mode, each quadrant carries the callsign and decodes independently. Missing quadrants appear black.
+FRIES detects the mode automatically. The preview enlarges photos up to 1.5× their encoded size. Saved PNGs are 640 × 480.
 
 - For one image, click **Record input** before the signal starts and **Stop and decode** after it ends.
 - **Continual mode** listens for successive images until you click **Stop listening**. Each image appears under **Received images** with the callsign and UTC time. Click a thumbnail to view or save it. **Clear history** removes saved images from this browser.
@@ -40,9 +40,7 @@ FRIES detects the mode automatically. The preview enlarges photos up to 1.5× th
 
 The modem runs at 2,000 baud on a 1,500 Hz carrier. The nominal audio passband is 300–2,700 Hz. Each frame contains 10,000 symbols, including 8,100 data symbols.
 
-Robust sends four AV1 images in reading order, one per quadrant. Each 1.125-second slot carries a 4,050-bit LDPC codeword with a 9-byte callsign and length header, 324 bytes of payload space, a slot-specific CRC-32 and four padding bits. Interleaving stays within each slot.
-
-Balanced and Detailed carry two and three [DVB-S2 short frames](https://www.etsi.org/deliver/etsi_en/302300_302399/302307/01.03.01_60/en_302307v010301p.pdf) respectively, with BCH and rate-2/3 LDPC coding. Each holds 1,329 bytes. A single 32-byte header precedes the payload.
+Robust, Balanced and Detailed carry one, two and three [DVB-S2 short frames](https://www.etsi.org/deliver/etsi_en/302300_302399/302307/01.03.01_60/en_302307v010301p.pdf) respectively, with BCH and rate-2/3 LDPC coding. Each holds 1,329 bytes. A single 32-byte header precedes the payload.
 
 [HF reception](docs/hf.md) · [Channel simulator](experiments/channel/README.md)
 

@@ -2,11 +2,7 @@ package fec
 
 import "math"
 
-const (
-	Bits      = 16200
-	TileBits  = Bits / 4
-	TileBytes = TileBits * 2 / 3 / 8 // Four unused data bits.
-)
+const Bits = 16200
 
 // Parity accumulator addresses, ETSI EN 302 307, table C.6.
 // Each row describes the first bit in a group of 360.
@@ -50,9 +46,6 @@ type ldpc struct {
 
 var full = newLDPC(360)
 
-// FRIES tiles use a smaller lifting factor and a CRC in place of BCH.
-var tile = newLDPC(90)
-
 func newLDPC(group int) ldpc {
 	checks := make([][]int, 15*group)
 	data := len(addresses) * group
@@ -73,18 +66,6 @@ func newLDPC(group int) ldpc {
 		edges += len(checks[k])
 	}
 	return ldpc{checks, edges}
-}
-
-func EncodeTile(data []byte) []byte {
-	if len(data) != TileBytes {
-		panic("wrong tile length")
-	}
-	word := make([]byte, TileBits)
-	for i := range len(data) * 8 {
-		word[i] = data[i/8] >> (7 - i%8) & 1
-	}
-	tile.encode(word)
-	return word
 }
 
 func Encode(data []byte) []byte {
@@ -119,21 +100,6 @@ func (c ldpc) satisfied(soft []float64) bool {
 		}
 	}
 	return true
-}
-
-// DecodeTile returns hard decisions. The caller checks the tile CRC.
-func DecodeTile(soft []float64) []byte {
-	if len(soft) != TileBits {
-		panic("wrong tile length")
-	}
-	tile.decode(soft)
-	data := make([]byte, TileBytes)
-	for i, v := range soft[:TileBytes*8] {
-		if v < 0 {
-			data[i/8] |= 1 << (7 - i%8)
-		}
-	}
-	return data
 }
 
 // Layered normalized min-sum updates scores in place. Positive favors zero.

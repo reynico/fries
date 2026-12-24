@@ -22,15 +22,18 @@ func TestPhotoModes(t *testing.T) {
 		profile burst.Profile
 		size    image.Point
 	}{
+		{"robust", burst.QPSK, image.Pt(320, 240)},
 		{"balanced", burst.QAM16, image.Pt(512, 384)},
 		{"detailed", burst.QAM64, image.Pt(640, 480)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Full-size lossless is too large. CRF 30 fits exactly.
 			limit := tc.profile.Capacity()
-			p, err := Fit(640, 480, "TEST", tc.profile, func(w, h int, crop image.Rectangle, crf int) ([]byte, error) {
-				if crf > 0 && image.Pt(w, h) != tc.size {
-					t.Fatal(w, h)
+			p, err := Fit(640, 480, "TEST", tc.profile, func(w, h, crf int) ([]byte, error) {
+				// Robust also tries full size with light compression.
+				light := tc.profile == burst.QPSK && crf == 8 && w == 640
+				if crf > 0 && image.Pt(w, h) != tc.size && !light {
+					t.Fatal(w, h, crf)
 				}
 				return make([]byte, limit+30-crf), nil
 			})
@@ -88,30 +91,52 @@ func TestPortraitBudget(t *testing.T) {
 	}
 }
 
-func TestTileBudgets(t *testing.T) {
-	// A different CRF fits each quadrant. Every crop uses the same scaled image.
-	p, err := Fit(640, 480, "TEST", burst.QPSK, func(w, h int, r image.Rectangle, crf int) ([]byte, error) {
-		if r.Dx()*2 != w || r.Dy()*2 != h || !r.In(image.Rect(0, 0, w, h)) {
-			t.Fatal(w, h, r)
+func TestSimpleGraphic(t *testing.T) {
+	// Lossless is one byte too large. Robust keeps full size up to CRF 8.
+	for _, tc := range []struct {
+		mode  burst.Profile
+		width int
+	}{{burst.QPSK, 640}, {burst.QAM16, 512}} {
+		limit := tc.mode.Capacity()
+		var last int
+		p, err := Fit(640, 480, "TEST", tc.mode, func(w, h, crf int) ([]byte, error) {
+			if crf > 0 {
+				last = w
+			}
+			return make([]byte, limit+1-min(crf, 1)), nil
+		})
+		if err != nil || len(p.Payload) != limit || last != tc.width {
+			t.Fatal(tc.mode, len(p.Payload), last, err)
 		}
-		if crf > 60 || (crf > 8 && (w != 320 || h != 240)) {
-			t.Fatal(w, h, crf)
-		}
-		i := r.Min.X/r.Dx() + 2*r.Min.Y/r.Dy()
-		return bytes.Repeat([]byte{byte(i)}, burst.TileCapacity+57+i-crf), nil
-	})
-	if err != nil || p.Mode != burst.QPSK {
-		t.Fatal(p.Mode, err)
 	}
-	for i, b := range p.Tiles {
-		if len(b) != burst.TileCapacity || int(b[0]) != i {
-			t.Fatal(i, len(b))
+}
+
+func TestBusyPhoto(t *testing.T) {
+	// Each mode reduces the size when its highest CRF is not enough.
+	for _, tc := range []struct {
+		mode burst.Profile
+		crf  int
+	}{{burst.QPSK, 60}, {burst.QAM16, 52}, {burst.QAM64, 52}} {
+		limit := tc.mode.Capacity()
+		var size image.Point
+		p, err := Fit(640, 480, "TEST", tc.mode, func(w, h, crf int) ([]byte, error) {
+			if crf > tc.crf {
+				t.Fatal(tc.mode, crf)
+			}
+			if crf < tc.crf || w > 200 {
+				return make([]byte, limit+1), nil
+			}
+			size = image.Pt(w, h)
+			return make([]byte, limit), nil
+		})
+		if err != nil || len(p.Payload) != limit || size.X > 200 || size.X < 192 || size.Y != size.X*3/4 {
+			t.Fatal(tc.mode, size, err)
 		}
 	}
 }
 
 func TestFitRejectsInvalidInput(t *testing.T) {
-	unused := func(int, int, image.Rectangle, int) ([]byte, error) {
+	unused := func(int, int, int) ([]byte, error) {
 		t.Fatal("encoded invalid input")
 		return nil, nil
 	}

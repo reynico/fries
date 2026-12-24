@@ -183,7 +183,7 @@ func TestRobustClockDrift(t *testing.T) {
 			t.Fatalf("clock error %g samples: %v", slip, err)
 		}
 		if !reflect.DeepEqual(got, sent) {
-			t.Errorf("lost or changed a quadrant with %g samples of clock error", slip)
+			t.Errorf("changed the frame with %g samples of clock error", slip)
 		}
 	}
 }
@@ -194,19 +194,18 @@ func TestLostTrailerAndPilots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Replace the last three slots and the end marker with noise.
-	firstEnd := leader + (startData+groups*groupLen/4)*step
+	// A weak signal. Loud noise replaces the last fifth of the picture and
+	// the end marker.
+	for i := range pcm {
+		pcm[i] /= 4
+	}
 	rng := rand.New(rand.NewSource(72))
-	for i := firstEnd; i < len(pcm); i++ {
+	for i := leader + (startData+groups*groupLen*4/5)*step; i < len(pcm); i++ {
 		pcm[i] = int16(rng.Intn(60001) - 30000)
 	}
 	got, err := Receive(pcm)
-	if err != nil {
-		t.Fatal(err)
-	}
-	clear(sent.Tiles[1:])
-	if !reflect.DeepEqual(got, sent) {
-		t.Fatal("expected only the first quadrant")
+	if err != nil || !reflect.DeepEqual(got, sent) {
+		t.Fatal("lost the frame:", err)
 	}
 }
 

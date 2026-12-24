@@ -74,7 +74,6 @@ func TestNativeCaption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.Tiles[0], f.Tiles[1], f.Tiles[2] = nil, nil, nil
 	out, err := Decode(t.Context(), f)
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +82,7 @@ func TestNativeCaption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The entire top half is missing. Only the caption can be white.
+	// The upper color bars have no white pixels of their own.
 	for y := c.Box.Min.Y; y < c.Box.Max.Y; y++ {
 		for x := c.Box.Min.X; x < c.Box.Max.X; x++ {
 			if r, _, _, _ := img.At(x, y).RGBA(); r > 60000 {

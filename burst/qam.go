@@ -32,15 +32,8 @@ var (
 )
 
 func init() {
-	for _, m := range []Profile{QAM16, QAM64} {
+	for _, m := range profiles {
 		bitOrder[m] = interleaver(formats[m].codewords * fec.Bits)
-	}
-	// Interleave each tile within its own 225 pilot groups.
-	order := interleaver(fec.TileBits)
-	for i := range formats[QPSK].codewords {
-		for _, j := range order {
-			bitOrder[QPSK] = append(bitOrder[QPSK], uint16(i*fec.TileBits)+j)
-		}
 	}
 	for i := range carrier {
 		theta := math.Pi * float64(i) / 4

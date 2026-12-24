@@ -16,7 +16,7 @@ The length field tells the receiver where the image ends, even if its last byte 
 
 ## Inside a coded block
 
-Balanced and Detailed apply BCH first, then LDPC. The LDPC code protects both the data and the BCH parity bits.
+Every mode applies BCH first, then LDPC. The LDPC code protects both the data and the BCH parity bits.
 
 | Stage | Bits added | Block size |
 | --- | ---: | ---: |
@@ -24,7 +24,7 @@ Balanced and Detailed apply BCH first, then LDPC. The LDPC code protects both th
 | BCH | 168 | 10,800 bits |
 | LDPC | 5,400 | 16,200 bits |
 
-The LDPC code rate is 10,800 / 16,200 = 2/3. Including BCH, the overall code rate for Balanced and Detailed is 10,632 / 16,200 ≈ 0.656.
+The LDPC code rate is 10,800 / 16,200 = 2/3. Including BCH, the overall code rate is 10,632 / 16,200 ≈ 0.656.
 
 The receiver decodes LDPC first, then passes the first 10,800 bits to BCH.
 
@@ -61,13 +61,5 @@ In the example above, the second and third blocks contain only zeros. Their pari
 If decoding fails in Detailed mode, the [receiver](../burst/padding.go) can retry the same recording assuming the header and image fit in the first block. That limits the image to 1,329 − 32 = 1,297 bytes.
 
 Each predictable bit rules out half the constellation points. When all three bits on one axis are known, that coordinate serves as an extra reference for tracking changes in the audio path. The receiver accepts the result only if the decoded length fits the assumption and the checksum matches.
-
-## Robust mode
-
-Each [quadrant](../burst/tiles.go) has a separate 4,050-bit LDPC block. Its 337 bytes occupy 2,696 bits. Four fixed zero bits bring the input to 2,700 bits, and LDPC adds 1,350 parity bits.
-
-A 134-byte quadrant leaves 190 of its 324 payload bytes unused. If decoding fails, the receiver looks for a run of mostly zeros at the end of the payload. It leaves 16 bytes of margin at the estimated boundary and gives the remaining bits high confidence as zeros for LDPC decoding.
-
-Robust skips BCH. Each quadrant has its own CRC-32 tied to its position, so the receiver can keep the quadrants that pass and leave the rest black.
 
 [How FRIES works](README.md)

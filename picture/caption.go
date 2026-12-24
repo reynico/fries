@@ -42,35 +42,22 @@ func (c Caption) prefix() ([]byte, error) {
 	return append(b[2:], c.Text...), nil
 }
 
-// SplitCaption returns the bare AV1 streams. A single surviving Robust
-// quadrant carries the whole caption.
+// SplitCaption returns the frame with the bare AV1 stream.
 func SplitCaption(f burst.Frame) (burst.Frame, Caption, error) {
-	var caption Caption
-	streams := []*[]byte{&f.Payload, &f.Tiles[0], &f.Tiles[1], &f.Tiles[2], &f.Tiles[3]}
-	seen := false
-	for _, stream := range streams {
-		b := *stream
-		if len(b) == 0 {
-			continue
-		}
-		var c Caption
-		if b[0]&0x80 != 0 {
-			end := 6 + int(b[0]&127)
-			if end >= len(b) || b[end]&0x80 != 0 {
-				return f, Caption{}, errCaption
-			}
-			word := uint64(b[1])<<32 | uint64(binary.BigEndian.Uint32(b[2:6]))
-			edge := func(shift uint) int { return int(word >> shift & 1023) }
-			c = Caption{string(b[6:end]), image.Rectangle{Min: image.Pt(edge(30), edge(20)), Max: image.Pt(edge(10), edge(0))}}
-			if !c.valid() {
-				return f, Caption{}, errCaption
-			}
-			*stream = b[end:]
-		}
-		if seen && c != caption {
-			return f, Caption{}, errCaption
-		}
-		caption, seen = c, true
+	b := f.Payload
+	if len(b) == 0 || b[0]&0x80 == 0 {
+		return f, Caption{}, nil
 	}
-	return f, caption, nil
+	end := 6 + int(b[0]&127)
+	if end >= len(b) || b[end]&0x80 != 0 {
+		return f, Caption{}, errCaption
+	}
+	word := uint64(b[1])<<32 | uint64(binary.BigEndian.Uint32(b[2:6]))
+	edge := func(shift uint) int { return int(word >> shift & 1023) }
+	c := Caption{string(b[6:end]), image.Rectangle{Min: image.Pt(edge(30), edge(20)), Max: image.Pt(edge(10), edge(0))}}
+	if !c.valid() {
+		return f, Caption{}, errCaption
+	}
+	f.Payload = b[end:]
+	return f, c, nil
 }

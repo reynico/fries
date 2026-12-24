@@ -42,8 +42,8 @@ func run(action, call string, rate int, data js.Value) (reply, error) {
 			caption.Text = c.Get("text").String()
 			caption.Box = image.Rect(c.Get("left").Int(), c.Get("top").Int(), c.Get("right").Int(), c.Get("bottom").Int())
 		}
-		f, err := caption.Fit(data.Get("width").Int(), data.Get("height").Int(), call, mode, func(w, h int, crop image.Rectangle, crf int) ([]byte, error) {
-			b := data.Call("encode", w, h, crf, crop.Min.X, crop.Min.Y, crop.Dx(), crop.Dy())
+		f, err := caption.Fit(data.Get("width").Int(), data.Get("height").Int(), call, mode, func(w, h, crf int) ([]byte, error) {
+			b := data.Call("encode", w, h, crf)
 			if b.IsNull() {
 				return nil, errors.New("AV1 encoding failed")
 			}
@@ -95,9 +95,6 @@ func run(action, call string, rate int, data js.Value) (reply, error) {
 		})
 		if err != nil {
 			return nil, err
-		}
-		if f.Mode == burst.QPSK {
-			size = size.Mul(2)
 		}
 		out := reply{"pixels": bytesToJS(img.Pix), "info": f.Call, "width": size.X, "height": size.Y}
 		if caption.Text != "" {

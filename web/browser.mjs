@@ -76,7 +76,7 @@ try{
  assert.ok(await page.isHidden("#guide"))
  await page.setInputFiles("#wav",dir+"/native.wav")
  await received("N0CALL")
- const match=await page.evaluate(async()=>{
+ const matchesSource=()=>page.evaluate(async()=>{
   const img=document.getElementById("received")
   await img.decode()
   const pixels=node=>{
@@ -87,7 +87,7 @@ try{
   const source=pixels(document.getElementById("original"))
   return pixels(img).every((v,i)=>v===source[i])
  })
- assert.ok(match,"native color bars")
+ assert.ok(await matchesSource(),"native color bars")
  assert.equal(await page.evaluate(async()=>(await radio("bars",{call:"TEST"})).blob.type),"image/png")
 
  // Check microphone timing and export directly against the offline worker.
@@ -139,25 +139,15 @@ try{
   return img.clientWidth===img.parentElement.clientWidth
  }),"full-size color bars")
 
- // Mute the second 1.125 s slot in the generated 12 kHz WAV.
+ // Mute 1.125 s of the picture in the generated 12 kHz WAV.
  const damaged=await readFile(dir+"/bars.wav")
  const start=44+2*(5400+13500)
  damaged.fill(0,start,start+2*13500)
  await page.setInputFiles("#wav",{name:"fade.wav",mimeType:"audio/wav",buffer:damaged})
  await received("N0CALL")
- const missing=await page.evaluate(async()=>{
-  const img=document.getElementById("received")
-  await img.decode()
-  const ctx=new OffscreenCanvas(640,480).getContext("2d")
-  ctx.drawImage(img,0,0)
-  return [0,1,2,3].map(i=>{
-   const pixels=ctx.getImageData(i%2*320,(i>>1)*240,320,240).data
-   return pixels.every((v,k)=>v===(k%4===3?255:0))
-  })
- })
- assert.deepEqual(missing,[false,true,false,false])
- await save("#saveImage","partial.png")
- const png=await readFile(dir+"/partial.png")
+ assert.ok(await matchesSource(),"color bars after a fade")
+ await save("#saveImage","faded.png")
+ const png=await readFile(dir+"/faded.png")
  assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a")
 
  // A moved caption should survive the WAV and disappear when removed.
@@ -200,18 +190,11 @@ try{
  await page.selectOption("#mode","robust")
  await page.click("#run")
  await received("N0CALL")
- await save("#save","caption.wav")
+ assert.ok(await captionPixels()>500)
  await page.click("#caption")
  await page.keyboard.press("Backspace")
  assert.ok(await page.isHidden("#caption"))
  assert.ok(await page.isHidden("#save"))
-
- // Only the bottom-right quadrant survives. The caption belongs at the top.
- const one=await readFile(dir+"/caption.wav")
- one.fill(0,44+2*5400,44+2*(5400+3*13500))
- await page.setInputFiles("#wav",{name:"one.wav",mimeType:"audio/wav",buffer:one})
- await received("N0CALL")
- assert.ok(await captionPixels()>500)
 
  // Check the browser AV1 encoder against the same quality floors as TestCoffee.
  await page.setInputFiles("#photo","../picture/testdata/coffee.png")

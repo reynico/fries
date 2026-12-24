@@ -101,12 +101,9 @@ func TestFadingEcho(t *testing.T) {
 func testFadingEcho(t *testing.T, noise float64, first, second int) {
 	t.Helper()
 	// Three arrivals. One drifts 0.7 Hz relative to the others.
-	want := burst.Frame{Mode: burst.QPSK, Call: "TEST"}
+	want := burst.Frame{Mode: burst.QPSK, Call: "TEST", Payload: make([]byte, burst.QPSK.Capacity())}
 	rng := rand.New(rand.NewSource(42))
-	for i := range want.Tiles {
-		want.Tiles[i] = make([]byte, burst.TileCapacity)
-		rng.Read(want.Tiles[i])
-	}
+	rng.Read(want.Payload)
 	pcm, err := burst.Transmit(want)
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +132,7 @@ func testFadingEcho(t *testing.T, noise float64, first, second int) {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("lost or changed a quadrant at delays %d, %d with noise level %g", first, second, noise)
+		t.Fatalf("changed the frame at delays %d, %d with noise level %g", first, second, noise)
 	}
 }
 

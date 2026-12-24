@@ -14,19 +14,15 @@ function canvas(width,height){
 
 function encode(call,mode,image,codec,caption){
  const {width,height}=image
- let last,crop
- return fries("encode",call,0,{width,height,mode,caption,encode(w,h,crf,x,y,cw,ch){
-  if(!last||last.canvas.width!==w||last.canvas.height!==h){
+ let last
+ return fries("encode",call,0,{width,height,mode,caption,encode(w,h,crf){
+  if(!last||last.width!==w||last.height!==h){
    const ctx=canvas(w,h)
    ctx.drawImage(image,0,0,w,h)
-   last=ctx
-   crop=null
+   last=ctx.getImageData(0,0,w,h)
   }
-  if(!crop||crop.x!==x||crop.y!==y)crop={x,y,data:last.getImageData(x,y,cw,ch).data}
-  codec.HEAPU8.set(crop.data,codec._rgba())
-  // The extra lossless search keeps sharp edges within a tile's budget.
-  const speed=cw!==w&&crf===0?1:6
-  const n=codec._encode(cw,ch,crf,speed)
+  codec.HEAPU8.set(last.data,codec._rgba())
+  const n=codec._encode(w,h,crf)
   if(!n)return null
   // Oversized attempts only need to tell the size search to keep going.
   if(n>4096)return new Uint8Array(4096)

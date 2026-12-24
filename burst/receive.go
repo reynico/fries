@@ -174,7 +174,7 @@ func acquire(x []complex128) ([]complex128, int, error) {
 				interval = estimate
 			} else if !locked {
 				// A fade can erase the trailer and most pilots. With a clear
-				// Robust marker, try nominal timing for the surviving slots.
+				// Robust marker, try nominal timing.
 				at := int(math.Round(start)) + training*step
 				if match(x[at:], marker(QPSK)) < .43 {
 					err = errors.New("lost frame timing")
@@ -293,26 +293,22 @@ func Receive(pcm []int16) (Frame, error) {
 	}
 	correctSweep(samples, gains[:])
 	ref := referenceSymbols(mode)
-	var partial Frame
 	for _, filter := range []struct{ radius, half, block int }{
 		{8, 16, 800},                    // follow changes in gain
 		{48, 30, groups * groupLen / 2}, // handle delayed reflections
 	} {
 		y := equalizePilots(samples, gains[:], ref, filter.radius, filter.half, filter.block)
-		if frame, err := partial.parse(mode, softBits(mode, y)); err == nil {
+		if frame, err := parse(mode, softBits(mode, y)); err == nil {
 			return frame, nil
 		}
 	}
 	if len(x)-start >= count*step-maxTimingShift {
-		if f, err := partial.decodeFractional(x[start:], ref, mode, omega); err == nil {
+		if f, err := decodeFractional(x[start:], ref, mode, omega); err == nil {
 			return f, nil
 		}
 		if mode == QAM64 {
 			return decodePadded(x[start:], omega)
 		}
-	}
-	if partial.Call != "" {
-		return partial, nil
 	}
 	return Frame{}, errInvalid
 }

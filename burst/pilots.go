@@ -238,22 +238,20 @@ func correctCarrier(x []complex128, radiansPerSample float64) {
 	}
 }
 
-func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omega float64) (Frame, error) {
+func decodeFractional(raw, ref []complex128, mode Profile, omega float64) (Frame, error) {
 	x := fractionalSamples(raw, 300) // 75 ms on either side
 	target := make([]complex128, len(x))
 	for i, v := range ref {
 		target[2*i] = v
 	}
-	// For QAM, try the longer fit first. Keep the original samples and
-	// pilots for the short filters if the channel changes within a frame.
-	if mode != QPSK {
-		if f, err := partial.decodeSteady(slices.Clone(x), slices.Clone(target), mode); err == nil {
-			return f, nil
-		}
+	// Try the longer fit first. Keep the original samples and pilots for
+	// the short filters if the channel changes within a frame.
+	if f, err := decodeSteady(slices.Clone(x), slices.Clone(target), mode); err == nil {
+		return f, nil
 	}
 	if tracked := trackPilots(raw, ref, omega); tracked != nil {
 		cancelRotatingEcho(tracked)
-		if f, err := partial.decodeLongBlocks(tracked, ref, mode); err == nil {
+		if f, err := decodeLongBlocks(tracked, ref, mode); err == nil {
 			return f, nil
 		}
 	}
@@ -261,18 +259,12 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 	z := filterBlocks(x, target, 22, 320, 2, .06)
 	for pass := 0; ; pass++ {
 		metrics := softBits(mode, z)
-		if mode == QPSK {
-			useTilePadding(metrics)
-		}
-		f, err := partial.parse(mode, metrics)
+		f, err := parse(mode, metrics)
 		if err == nil {
 			return f, nil
 		}
 		if pass == 8 {
-			if mode == QPSK {
-				return f, err
-			}
-			return partial.decodeLongBlocks(x, ref, mode)
+			return decodeLongBlocks(x, ref, mode)
 		}
 		// LDPC updates the bit estimates in place, even if a CRC failed.
 		estimateSymbols(mode, target, metrics)
@@ -280,10 +272,10 @@ func (partial *Frame) decodeFractional(raw, ref []complex128, mode Profile, omeg
 	}
 }
 
-func (partial *Frame) decodeSteady(x, target []complex128, mode Profile) (Frame, error) {
+func decodeSteady(x, target []complex128, mode Profile) (Frame, error) {
 	correctCarrier(x, fractionalDrift(x, target))
 	metrics := softBits(mode, filterFractional(x, target))
-	f, err := partial.parse(mode, metrics)
+	f, err := parse(mode, metrics)
 	if err == nil {
 		return f, nil
 	}
@@ -296,12 +288,12 @@ func (partial *Frame) decodeSteady(x, target []complex128, mode Profile) (Frame,
 	for i, v := range symbols(mode, bits) {
 		target[2*i] = v
 	}
-	return partial.parse(mode, softBits(mode, filterFractional(x, target)))
+	return parse(mode, softBits(mode, filterFractional(x, target)))
 }
 
 // Average more pilots when the channel is steady or timing has been corrected.
 // Start from the known symbols, then refit with soft data estimates.
-func (partial *Frame) decodeLongBlocks(x, ref []complex128, mode Profile) (Frame, error) {
+func decodeLongBlocks(x, ref []complex128, mode Profile) (Frame, error) {
 	target := make([]complex128, len(x))
 	for i, v := range ref {
 		target[2*i] = v
@@ -314,7 +306,7 @@ func (partial *Frame) decodeLongBlocks(x, ref []complex128, mode Profile) (Frame
 		}
 		normalizePower(z, total)
 		metrics := softBits(mode, z)
-		f, err := partial.parse(mode, metrics)
+		f, err := parse(mode, metrics)
 		if err == nil || pass == 4 {
 			return f, err
 		}

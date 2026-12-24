@@ -36,7 +36,7 @@ static void fill(aom_image_t *img, int rgb) {
 }
 
 // Return the actual size even when the packet is too large to send.
-EMSCRIPTEN_KEEPALIVE int encode(int w, int h, int crf, int speed) {
+EMSCRIPTEN_KEEPALIVE int encode(int w, int h, int crf) {
     if (w < 1 || h < 1 || w > 640 || h > 480) return 0;
     int rgb = crf == 0, size = 0;
     aom_codec_ctx_t ctx;
@@ -55,7 +55,7 @@ EMSCRIPTEN_KEEPALIVE int encode(int w, int h, int crf, int speed) {
     aom_image_t *img = aom_img_alloc(NULL, rgb ? AOM_IMG_FMT_I444 : AOM_IMG_FMT_I420, w, h, 1);
     if (!img) goto done;
     fill(img, rgb);
-    if (aom_codec_control(&ctx, AOME_SET_CPUUSED, speed) ||
+    if (aom_codec_control(&ctx, AOME_SET_CPUUSED, 6) ||
         aom_codec_control(&ctx, AOME_SET_CQ_LEVEL, (unsigned)crf) ||
         aom_codec_control(&ctx, AV1E_SET_MATRIX_COEFFICIENTS, rgb ? AOM_CICP_MC_IDENTITY : AOM_CICP_MC_BT_601) ||
         aom_codec_control(&ctx, AV1E_SET_COLOR_RANGE, rgb) ||

@@ -4,11 +4,11 @@ A FRIES frame lasts five seconds at 2,000 baud. Each of its 10,000 symbol period
 
 ## Choosing a mode
 
-- Use Robust on [fading HF paths](hf.md). Each quadrant decodes independently.
+- Use Robust on [fading HF paths](hf.md). A clean signal can lose one second to a fade and still give the complete picture.
 - Use Balanced when echoes are present but the signal is steady.
 - Use Detailed on clean, stable paths.
 
-In [simulated white noise](../experiments/channel/README.md#white-noise), Robust decoded all four quadrants in 100 of 100 frames at about 3 dB SNR in 2.5 kHz. Fading can erase quadrants even at higher SNR.
+In [simulated white noise](../experiments/channel/README.md#white-noise), Robust decoded 100 of 100 frames at about 2.3 dB SNR in 2.5 kHz. A long fade can lose the picture even at a higher SNR.
 
 ## Frame timing
 
@@ -32,17 +32,15 @@ Each data symbol selects a combination of carrier amplitude and phase. Plotting 
 
 | Mode | Bits per data symbol | Coded bits per frame | Photo + caption |
 | --- | ---: | ---: | ---: |
-| Robust · QPSK | 2 | 16,200 | 4 × 324 bytes |
+| Robust · QPSK | 2 | 16,200 | 1,297 bytes |
 | Balanced · 16-QAM | 4 | 32,400 | 2,626 bytes |
 | Detailed · 64-QAM | 6 | 48,600 | 3,955 bytes |
 
-Detailed uses three 16,200-bit blocks. Each carries 1,329 bytes plus error correction. A single 32-byte header includes the callsign, image length and checksum. That leaves 3 × 1,329 − 32 = 3,955 bytes. Balanced uses two blocks with the same header.
+Detailed uses three 16,200-bit blocks. Each carries 1,329 bytes plus error correction. A single 32-byte header includes the callsign, image length and checksum. That leaves 3 × 1,329 − 32 = 3,955 bytes. Balanced uses two blocks and Robust uses one, with the same header.
 
-Robust divides the picture into four quadrants. Each gets 225 pilot groups, or 1.125 seconds. Its 4,050 coded bits carry 337 whole bytes. A 9-byte header and a 4-byte checksum leave 324 bytes per quadrant.
+An optional [caption](../picture/caption.go) precedes each AV1 image. The first byte has its high bit set and holds the UTF-8 byte count in the other seven bits. Five bytes pack the left, top, right and bottom edges as four 10-bit values, followed by the text. The receiver draws it on the 640 × 480 canvas. For example, `CQ CQ N0CALL` takes 18 bytes and leaves 1,279 bytes for AV1 in Robust.
 
-An optional [caption](../picture/caption.go) precedes each AV1 image. The first byte has its high bit set and holds the UTF-8 byte count in the other seven bits. Five bytes pack the left, top, right and bottom edges as four 10-bit values, followed by the text. The receiver draws it on the 640 × 480 canvas. In Robust, each quadrant carries a copy so any one can recover the caption. For example, `CQ CQ N0CALL` takes 18 bytes and leaves 306 bytes per quadrant for AV1.
-
-Robust tries 320 × 240 for a 4:3 photo. All four quadrants use the same scale. If any quadrant still exceeds its budget at AV1 quantizer 60, the encoder reduces the size of the whole photo and tries again.
+Robust tries 320 × 240 for a 4:3 photo. If the photo still exceeds the budget at AV1 quantizer 60, the encoder reduces its size and tries again.
 
 The [image encoder](../picture/fit.go) tries lossless AV1 first, then adjusts compression and resolution to fit the budget. FRIES fills unused bytes with zeros before adding the parity bits used for forward error correction (FEC). These extra bits let the receiver repair errors without asking for a repeat.
 
@@ -54,7 +52,7 @@ Quadrature amplitude modulation (QAM) combines two waves at the same frequency, 
 
 In 16-QAM, each axis has four levels. Two bits select a level on each axis, giving 4 × 4 = 16 points. In 64-QAM, each axis has eight levels and takes three bits. Quadrature phase-shift keying (QPSK) uses two levels per axis. Its four points all have the same amplitude and differ only in phase.
 
-Interleaving spreads the damage from a short fade by shuffling the coded bits. Balanced and Detailed shuffle across all 8,100 data symbols. Robust keeps each quadrant’s bits within its own 1.125-second slot. All three modes then flip bits according to a known sequence to break up runs of zeros (whitening).
+Interleaving spreads the damage from a fade by shuffling the coded bits across all 8,100 data symbols. The modem then flips bits according to a known sequence to break up runs of zeros (whitening).
 
 Suppose the [16-QAM mapper](../burst/qam.go) reads `11 10`. The first pair selects I = +1 and the second selects Q = +3.
 
@@ -84,6 +82,6 @@ The reading is slightly closer to `11 10` than to `10 10`. Only the second bit d
 
 For each bit, the modem compares the squared distances to the nearest zero and one candidates. For the second bit here, the margin is `1.1² − 0.9² = 0.4`. At the transmitted point it would be `2² − 0² = 4`. With the same noise level, the decoder gives that bit one tenth as much weight.
 
-The modem reverses the bit flips and restores the original bit order. The [LDPC decoder](fec.md#ldpc) uses the confidence estimates to correct errors. In Balanced and Detailed modes, [BCH](fec.md#bch) can correct up to 12 remaining bit errors per block. The receiver then verifies a single CRC-32 checksum for the picture.
+The modem reverses the bit flips and restores the original bit order. The [LDPC decoder](fec.md#ldpc) uses the confidence estimates to correct errors. [BCH](fec.md#bch) can correct up to 12 remaining bit errors per block. The receiver then verifies a single CRC-32 checksum for the picture.
 
-Robust checks each quadrant independently. If a fade wipes out the second slot, the upper-right quadrant stays black. The other three can still appear.
+A picture is complete or it does not appear. In Robust, the error correction can replace about one second of a clean signal.

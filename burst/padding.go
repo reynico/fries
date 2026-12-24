@@ -47,8 +47,7 @@ func decodePadded(raw []complex128, omega float64) (Frame, error) {
 				continue
 			}
 		}
-		var partial Frame
-		f, err := partial.parse(QAM64, metrics)
+		f, err := parse(QAM64, metrics)
 		if err == nil && (header+len(f.Payload))*8 <= limit {
 			return f, nil
 		}

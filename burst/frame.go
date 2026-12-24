@@ -10,13 +10,13 @@ import (
 	"github.com/reynico/fries/burst/internal/fec"
 )
 
-// Profile identifies the on-air format. The QAM headers carry these values.
+// Profile identifies the on-air format. The frame header carries its value.
 type Profile int
 
 const (
+	QPSK   Profile = 1
 	QAM16  Profile = 2
 	QAM64  Profile = 3
-	QPSK   Profile = 4
 	header         = 32
 )
 
@@ -28,7 +28,7 @@ var formats = [...]struct {
 	codewords   int
 	capacity    int
 }{
-	QPSK:  {94, 1, 4, 4 * TileCapacity},
+	QPSK:  {91, 1, 1, fec.Bytes - header},
 	QAM16: {92, 2, 2, 2*fec.Bytes - header},
 	QAM64: {93, 3, 3, 3*fec.Bytes - header},
 }
@@ -44,7 +44,6 @@ type Frame struct {
 	Mode    Profile
 	Call    string
 	Payload []byte
-	Tiles   [4][]byte // QPSK, in reading order. Missing tiles are nil.
 }
 
 var errInvalid = errors.New("frame check failed")
@@ -54,8 +53,7 @@ func validCallsign(call string) bool {
 		return false
 	}
 	for i := range len(call) {
-		// Index zero is the space reserved for padding.
-		if strings.IndexByte(alphabet, call[i]) <= 0 {
+		if !strings.Contains("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/", call[i:i+1]) {
 			return false
 		}
 	}
@@ -76,14 +74,6 @@ func (f Frame) encode() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if f.Mode == QPSK {
-		return f.encodeTiles(call)
-	}
-	for _, tile := range f.Tiles {
-		if len(tile) != 0 {
-			return nil, errors.New("tiles require QPSK")
-		}
-	}
 	if len(f.Payload) == 0 || len(f.Payload) > f.Mode.Capacity() {
 		return nil, errors.New("invalid profile or payload size")
 	}
@@ -102,10 +92,7 @@ func (f Frame) encode() ([]byte, error) {
 	return bits, nil
 }
 
-func (partial *Frame) parse(mode Profile, metrics []float64) (Frame, error) {
-	if mode == QPSK {
-		return partial.parseTiles(metrics)
-	}
+func parse(mode Profile, metrics []float64) (Frame, error) {
 	data := make([]byte, 0, header+mode.Capacity())
 	for len(metrics) > 0 {
 		block, ok := fec.Decode(metrics[:fec.Bits])
