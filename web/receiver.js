@@ -31,7 +31,7 @@ export function receiver({el,busy,showStatus,release}){
   img.src=URL.createObjectURL(blob)
   const time=document.createElement("time")
   time.dateTime=stamp
-  time.textContent=stamp.slice(0,19).replace("T"," ")+" UTC"
+  time.textContent=stamp.slice(0,19).replace("T","\n")+" UTC"
   item.append(img,call,time)
   item.onclick=()=>{
    setLabel(el("viewerTitle"),"Image received from %s",call)
