@@ -73,6 +73,7 @@ const spanish={
  "Invalid profile or payload size":"Modo o tamaño de datos no válido.",
  "Unknown transmit mode":"Modo de transmisión desconocido.",
  "Invalid frame dimensions":"Dimensiones de imagen no válidas.",
+ "Invalid caption":"Texto de imagen no válido.",
  "Missing AV1 encoder":"Falta el codificador AV1.",
  "Unknown radio operation":"Operación de radio desconocida.",
  "Scan up to one second of microphone audio":"El análisis admite hasta un segundo de audio.",

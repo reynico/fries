@@ -37,7 +37,12 @@ func run(action, call string, rate int, data js.Value) (reply, error) {
 	case "encode":
 		// The worker keeps the source bitmap and only passes compressed bytes to Go.
 		mode := modes[data.Get("mode").String()]
-		f, err := picture.Fit(data.Get("width").Int(), data.Get("height").Int(), call, mode, func(w, h int, crop image.Rectangle, crf int) ([]byte, error) {
+		var caption picture.Caption
+		if c := data.Get("caption"); c.Truthy() {
+			caption.Text = c.Get("text").String()
+			caption.Box = image.Rect(c.Get("left").Int(), c.Get("top").Int(), c.Get("right").Int(), c.Get("bottom").Int())
+		}
+		f, err := caption.Fit(data.Get("width").Int(), data.Get("height").Int(), call, mode, func(w, h int, crop image.Rectangle, crf int) ([]byte, error) {
 			b := data.Call("encode", w, h, crf, crop.Min.X, crop.Min.Y, crop.Dx(), crop.Dy())
 			if b.IsNull() {
 				return nil, errors.New("AV1 encoding failed")
@@ -74,6 +79,10 @@ func run(action, call string, rate int, data js.Value) (reply, error) {
 		if err != nil {
 			return nil, err
 		}
+		f, caption, err := picture.SplitCaption(f)
+		if err != nil {
+			return nil, err
+		}
 		img, err := picture.Render(f, func(b []byte) (image.Image, error) {
 			img := data.Call("decode", bytesToJS(b))
 			if img.IsNull() {
@@ -85,7 +94,12 @@ func run(action, call string, rate int, data js.Value) (reply, error) {
 		if err != nil {
 			return nil, err
 		}
-		return reply{"pixels": bytesToJS(img.Pix), "info": f.Call}, nil
+		out := reply{"pixels": bytesToJS(img.Pix), "info": f.Call}
+		if caption.Text != "" {
+			r := caption.Box
+			out["caption"] = reply{"text": caption.Text, "x": r.Min.X, "y": r.Min.Y, "w": r.Dx(), "h": r.Dy()}
+		}
+		return out, nil
 	}
 	return nil, errors.New("unknown radio operation")
 }

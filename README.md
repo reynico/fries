@@ -18,9 +18,9 @@ FRIES follows your browser’s language. Choose **EN** or **ES** in the footer t
 2. For a caption, click **Add text**. Drag the text to move it and the corner handle to resize it. Click **Done**.
 3. Choose a **TX mode** and click **Encode and test WAV**. Check the decoded image, then play or save the WAV.
 
-Your callsign travels with every image. On photos it appears only if you include it in the caption.
+Your callsign travels with every image. On photos it appears only if you include it in the caption. The receiver draws captions at 640 × 480 after decoding the photo.
 
-| TX mode | Modulation | AV1 limit | Photo target |
+| TX mode | Modulation | Photo + caption | Photo target |
 | --- | --- | ---: | ---: |
 | Robust | QPSK | 4 × 324 bytes | 288 × 216 |
 | Balanced | 16-QAM | 2,626 bytes | 512 × 384 |
@@ -42,14 +42,14 @@ The modem runs at 2,000 baud on a 1,500 Hz carrier. The nominal audio passband i
 
 Robust sends four AV1 images in reading order, one per quadrant. Each 1.125-second slot carries a 4,050-bit LDPC codeword with a 9-byte callsign and length header, 324 bytes of payload space, a slot-specific CRC-32 and four padding bits. Interleaving stays within each slot.
 
-Balanced and Detailed carry two and three [DVB-S2 short frames](https://www.etsi.org/deliver/etsi_en/302300_302399/302307/01.03.01_60/en_302307v010301p.pdf) respectively, with BCH and rate-2/3 LDPC coding. Each holds 1,329 bytes. A single 32-byte header precedes the AV1 image.
+Balanced and Detailed carry two and three [DVB-S2 short frames](https://www.etsi.org/deliver/etsi_en/302300_302399/302307/01.03.01_60/en_302307v010301p.pdf) respectively, with BCH and rate-2/3 LDPC coding. Each holds 1,329 bytes. A single 32-byte header precedes the payload.
 
 [HF reception](docs/hf.md) · [Channel simulator](experiments/channel/README.md)
 
 ## Offline use from Go
 
 - [`github.com/reynico/fries/burst`](burst) converts frames to and from 12 kHz mono PCM with `Transmit` and `Receive`. It uses only the Go standard library. Use `WAV` and `ReadWAV` for files.
-- [`github.com/reynico/fries/picture`](picture) prepares a JPEG or PNG for transmission with `Encode` and renders a received frame as PNG with `Decode`. These two functions need a local `ffmpeg` with `libaom-av1`.
+- [`github.com/reynico/fries/picture`](picture) prepares a JPEG or PNG with `Encode` or `Caption.Encode` and renders received frames as PNG with `Decode`. Use a local `ffmpeg` with `libaom-av1` and `drawtext` for captions.
 
 See the [image and audio round trip](picture/codec_test.go) for a complete example.
 

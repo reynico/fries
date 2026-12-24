@@ -5,6 +5,7 @@ package picture
 import (
 	"errors"
 	"image"
+	"slices"
 	"strconv"
 
 	"github.com/reynico/fries/burst"
@@ -17,6 +18,11 @@ type Encoder func(w, h int, crop image.Rectangle, crf int) ([]byte, error)
 // Fit chooses the resolution and quality for an image already scaled to
 // fit within 640 × 480. The encoder may run several times per quadrant.
 func Fit(width, height int, call string, mode burst.Profile, encode Encoder) (burst.Frame, error) {
+	return Caption{}.Fit(width, height, call, mode, encode)
+}
+
+// Fit reserves space for the caption before choosing AV1 quality.
+func (c Caption) Fit(width, height int, call string, mode burst.Profile, encode Encoder) (burst.Frame, error) {
 	const (
 		fullSize = 640
 		maxCRF   = 52
@@ -31,6 +37,10 @@ func Fit(width, height int, call string, mode burst.Profile, encode Encoder) (bu
 	if encode == nil {
 		return burst.Frame{}, errors.New("missing AV1 encoder")
 	}
+	prefix, err := c.prefix()
+	if err != nil {
+		return burst.Frame{}, err
+	}
 	var target int
 	grid := 1
 	limit := mode.Capacity()
@@ -44,6 +54,7 @@ func Fit(width, height int, call string, mode burst.Profile, encode Encoder) (bu
 	default:
 		return burst.Frame{}, errors.New("unknown transmit mode")
 	}
+	limit -= len(prefix)
 
 	// Try the same scale across the grid. An empty slice means a region overflowed.
 	scaled := func(d, size int) int { return max(1, (d*size+fullSize*grid/2)/(fullSize*grid)) }
@@ -98,6 +109,11 @@ func Fit(width, height int, call string, mode burst.Profile, encode Encoder) (bu
 			} else {
 				low = mid
 			}
+		}
+	}
+	if len(prefix) != 0 {
+		for i, stream := range best {
+			best[i] = slices.Concat(prefix, stream)
 		}
 	}
 	frame := burst.Frame{Mode: mode, Call: call}

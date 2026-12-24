@@ -30,7 +30,7 @@ Each data symbol selects a combination of carrier amplitude and phase. Plotting 
 
 ![Robust has 4 points, Balanced has 16 and Detailed has 64. The plots use the same scale.](constellations.svg)
 
-| Mode | Bits per data symbol | Coded bits per frame | AV1 capacity |
+| Mode | Bits per data symbol | Coded bits per frame | Photo + caption |
 | --- | ---: | ---: | ---: |
 | Robust · QPSK | 2 | 16,200 | 4 × 324 bytes |
 | Balanced · 16-QAM | 4 | 32,400 | 2,626 bytes |
@@ -39,6 +39,8 @@ Each data symbol selects a combination of carrier amplitude and phase. Plotting 
 Detailed uses three 16,200-bit blocks. Each carries 1,329 bytes plus error correction. A single 32-byte header includes the callsign, image length and checksum. That leaves 3 × 1,329 − 32 = 3,955 bytes. Balanced uses two blocks with the same header.
 
 Robust divides the picture into four quadrants. Each gets 225 pilot groups, or 1.125 seconds. Its 4,050 coded bits carry 337 whole bytes. A 9-byte header and a 4-byte checksum leave 324 bytes per quadrant.
+
+An optional [caption](../picture/caption.go) precedes each AV1 image. The first byte has its high bit set and holds the UTF-8 byte count in the other seven bits. Five bytes pack the left, top, right and bottom edges as four 10-bit values, followed by the text. The receiver draws it on the 640 × 480 canvas. In Robust, each quadrant carries a copy so any one can recover the caption. For example, `CQ CQ N0CALL` takes 18 bytes and leaves 306 bytes per quadrant for AV1.
 
 The [image encoder](../picture/fit.go) tries lossless AV1 first, then adjusts compression and resolution to fit the budget. FRIES fills unused bytes with zeros before adding the parity bits used for forward error correction (FEC). These extra bits let the receiver repair errors without asking for a repeat.
 

@@ -1,4 +1,21 @@
-export function captionEditor(el,reset,callsign){
+// Use the same outlined lettering in the editor and on the received PNG.
+function drawCaption(ink,value){
+ const ctx=ink.getContext("2d")
+ const font="bold 80px sans-serif"
+ ctx.font=font
+ const m=ctx.measureText(value)
+ ink.width=Math.ceil(m.actualBoundingBoxLeft+m.actualBoundingBoxRight)+24
+ ink.height=Math.ceil(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)+24
+ ctx.font=font
+ ctx.lineWidth=11
+ ctx.lineJoin="round"
+ ctx.fillStyle="white"
+ const left=12+m.actualBoundingBoxLeft,base=12+m.actualBoundingBoxAscent
+ ctx.strokeText(value,left,base)
+ ctx.fillText(value,left,base)
+}
+
+function captionEditor(el,reset,callsign){
  const preview=el("original"),drop=el("drop")
  // Keep the caption in the same pixel coordinates as the fitted photo.
  const caption=el("caption"), text=el("text"), editor=el("editor")
@@ -19,19 +36,7 @@ export function captionEditor(el,reset,callsign){
   const value=text.value.trim()
   caption.hidden=!value
   if(!value)return
-  const ctx=ink.getContext("2d")
-  const font="bold 80px sans-serif"
-  ctx.font=font
-  const m=ctx.measureText(value)
-  ink.width=Math.ceil(m.actualBoundingBoxLeft+m.actualBoundingBoxRight)+24
-  ink.height=Math.ceil(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)+24
-  ctx.font=font
-  ctx.lineWidth=11
-  ctx.lineJoin="round"
-  ctx.fillStyle="white"
-  const left=12+m.actualBoundingBoxLeft,base=12+m.actualBoundingBoxAscent
-  ctx.strokeText(value,left,base)
-  ctx.fillText(value,left,base)
+  drawCaption(ink,value)
   place(x,y,size)
  }
  function editing(on){
@@ -105,11 +110,14 @@ export function captionEditor(el,reset,callsign){
   const ctx=canvas.getContext("2d",{alpha:false})
   ctx.imageSmoothingQuality="high"
   ctx.drawImage(preview,0,0,width,height)
-  if(!caption.hidden){
-   const w=ink.width*size/80,h=ink.height*size/80
-   ctx.drawImage(ink,x-w/2,y-h/2,w,h)
-  }
   return canvas.transferToImageBitmap()
+ }
+ function annotation(){
+  if(caption.hidden)return
+  const cx=320-width/2+x,cy=240-height/2+y
+  const dx=ink.width*size/160,dy=ink.height*size/160
+  return {text:text.value.trim(),left:Math.max(0,Math.floor(cx-dx)),top:Math.max(0,Math.floor(cy-dy)),
+          right:Math.min(640,Math.ceil(cx+dx)),bottom:Math.min(480,Math.ceil(cy+dy))}
  }
  function setImage(w=640,h=480){
   const scale=Math.min(640/w,480/h)
@@ -127,5 +135,5 @@ export function captionEditor(el,reset,callsign){
   caption.inert=on
   if(on)editing(false)
  }
- return {setImage,updateCall,setBusy,sourceImage}
+ return {setImage,updateCall,setBusy,sourceImage,annotation}
 }

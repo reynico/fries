@@ -61,6 +61,39 @@ func TestWaveRoundTrip(t *testing.T) {
 	}
 }
 
+func TestNativeCaption(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("needs FFmpeg")
+	}
+	card, err := ColorBars("TEST")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := Caption{"CQ: 'ñ', [50%] \\ ;", image.Rect(30, 25, 610, 80)}
+	f, err := c.Encode(t.Context(), card, "TEST", burst.QPSK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Tiles[0], f.Tiles[1], f.Tiles[2] = nil, nil, nil
+	out, err := Decode(t.Context(), f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The entire top half is missing. Only the caption can be white.
+	for y := c.Box.Min.Y; y < c.Box.Max.Y; y++ {
+		for x := c.Box.Min.X; x < c.Box.Max.X; x++ {
+			if r, _, _, _ := img.At(x, y).RGBA(); r > 60000 {
+				return
+			}
+		}
+	}
+	t.Fatal("missing caption")
+}
+
 // Coffee by Rachel Michetti (CC0), https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.coffee
 func TestCoffee(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {

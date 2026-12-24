@@ -60,6 +60,11 @@ func toPNG(ctx context.Context, data []byte, format string, args ...string) ([]b
 
 // Encode prepares a JPEG or PNG for burst.Transmit using local FFmpeg with libaom-av1.
 func Encode(ctx context.Context, input []byte, call string, mode burst.Profile) (burst.Frame, error) {
+	return Caption{}.Encode(ctx, input, call, mode)
+}
+
+// Encode sends the caption separately from the photo.
+func (c Caption) Encode(ctx context.Context, input []byte, call string, mode burst.Profile) (burst.Frame, error) {
 	cfg, kind, err := image.DecodeConfig(bytes.NewReader(input))
 	if err != nil || (kind != "png" && kind != "jpeg") || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 24000000/cfg.Height {
 		return burst.Frame{}, errors.New("choose a PNG or JPEG up to 24 megapixels")
@@ -78,7 +83,7 @@ func Encode(ctx context.Context, input []byte, call string, mode burst.Profile) 
 		}
 	}
 
-	return Fit(cfg.Width, cfg.Height, call, mode, func(w, h int, crop image.Rectangle, crf int) ([]byte, error) {
+	return c.Fit(cfg.Width, cfg.Height, call, mode, func(w, h int, crop image.Rectangle, crf int) ([]byte, error) {
 		var args, filters []string
 		if w != cfg.Width || h != cfg.Height {
 			filters = append(filters, fmt.Sprintf("scale=%d:%d:flags=lanczos", w, h))
@@ -103,11 +108,25 @@ func Encode(ctx context.Context, input []byte, call string, mode burst.Profile) 
 
 // Decode renders a received frame as a 640 × 480 PNG using local FFmpeg.
 func Decode(ctx context.Context, f burst.Frame) ([]byte, error) {
-	return encodePNG(Render(f, func(b []byte) (image.Image, error) {
+	f, c, err := SplitCaption(f)
+	if err != nil {
+		return nil, err
+	}
+	img, err := encodePNG(Render(f, func(b []byte) (image.Image, error) {
 		raw, err := toPNG(ctx, b, "obu")
 		if err != nil {
 			return nil, err
 		}
 		return png.Decode(bytes.NewReader(raw))
 	}))
+	if err != nil || c.Text == "" {
+		return img, err
+	}
+	// FFmpeg parses the filter graph and then the filter options. Quote
+	// for both parsers and disable drawtext's own percent expansion.
+	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
+	r := c.Box
+	filter := fmt.Sprintf("drawtext=text=%s:expansion=none:fontcolor=white:fontsize=%d:borderw=%d:x=%d+(%d-text_w)/2:y=%d+(%d-text_h)/2:fix_bounds=1",
+		quote(quote(c.Text)), max(1, r.Dy()*9/10), max(1, r.Dy()/15), r.Min.X, r.Dx(), r.Min.Y, r.Dy())
+	return toPNG(ctx, img, "png_pipe", "-vf", filter)
 }

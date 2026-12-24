@@ -187,8 +187,8 @@ dialog .row{justify-content:flex-end}
 </footer>
 <script src="language.js"></script>
 <script src="radio.js"></script>
+<script src="caption.js"></script>
 <script type="module">
-import {captionEditor} from "./caption.js"
 import {receiver} from "./receiver.js"
 
 const el=id=>document.getElementById(id)
@@ -308,7 +308,7 @@ el("run").onclick=async()=>{
  try{
   await card
   const body=await caption.sourceImage()
-  const out=await radio("encode",{body,call:callsign(),mode:el("mode").value})
+  const out=await radio("encode",{body,call:callsign(),mode:el("mode").value,caption:caption.annotation()})
   el("save").href=el("player").src=URL.createObjectURL(out.blob)
   el("save").hidden=el("player").hidden=false
   showStatus("tx","")

@@ -174,7 +174,7 @@ try{
  await page.click("#done")
  await page.click("#run")
  await received("N0CALL")
- const white=await page.evaluate(async()=>{
+ const captionPixels=()=>page.evaluate(async()=>{
   const img=document.getElementById("received")
   await img.decode()
   const ctx=new OffscreenCanvas(640,480).getContext("2d")
@@ -185,6 +185,7 @@ try{
   for(let i=0;i<data.length;i+=4)if(Math.min(data[i],data[i+1],data[i+2])>220)n++
   return n
  })
+ const white=await captionPixels()
  assert.ok(white>500)
  const wav=await page.getAttribute("#save","href")
  await page.click("#language button[lang=es]")
@@ -192,10 +193,21 @@ try{
  assert.equal(await page.inputValue("#text"),"CQ CQ TEST")
  assert.equal(await page.getAttribute("#save","href"),wav)
  await page.click("#language button[lang=en]")
+ await page.selectOption("#mode","robust")
+ await page.click("#run")
+ await received("N0CALL")
+ await save("#save","caption.wav")
  await page.click("#caption")
  await page.keyboard.press("Backspace")
  assert.ok(await page.isHidden("#caption"))
  assert.ok(await page.isHidden("#save"))
+
+ // Only the bottom-right quadrant survives. The caption belongs at the top.
+ const one=await readFile(dir+"/caption.wav")
+ one.fill(0,44+2*5400,44+2*(5400+3*13500))
+ await page.setInputFiles("#wav",{name:"one.wav",mimeType:"audio/wav",buffer:one})
+ await received("N0CALL")
+ assert.ok(await captionPixels()>500)
 
  // Check the browser AV1 encoder against the same quality floors as TestCoffee.
  await page.setInputFiles("#photo","../picture/testdata/coffee.png")

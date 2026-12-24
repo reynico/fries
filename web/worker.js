@@ -1,4 +1,4 @@
-importScripts("wasm_exec.js","av1.js")
+importScripts("wasm_exec.js","av1.js","caption.js")
 
 const go=new Go()
 const ready=WebAssembly.instantiateStreaming(fetch("fries.wasm"),go.importObject).then(({instance})=>{
@@ -12,10 +12,10 @@ function canvas(width,height){
  return ctx
 }
 
-function encode(call,mode,image,codec){
+function encode(call,mode,image,codec,caption){
  const {width,height}=image
  let last,crop
- return fries("encode",call,0,{width,height,mode,encode(w,h,crf,x,y,cw,ch){
+ return fries("encode",call,0,{width,height,mode,caption,encode(w,h,crf,x,y,cw,ch){
   if(!last||last.canvas.width!==w||last.canvas.height!==h){
    const ctx=canvas(w,h)
    ctx.drawImage(image,0,0,w,h)
@@ -43,19 +43,24 @@ function decode(codec,data){
  return new ImageData(new Uint8ClampedArray(codec.HEAPU8.buffer,codec._rgba(),width*height*4),width,height)
 }
 
-function picture(pixels){
+function picture(pixels,caption){
  const ctx=canvas(640,480)
  ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),640,480),0,0)
+ if(caption){
+  const ink=new OffscreenCanvas(1,1)
+  drawCaption(ink,caption.text)
+  ctx.drawImage(ink,caption.x,caption.y,caption.w,caption.h)
+ }
  return ctx.canvas.convertToBlob()
 }
 
-self.onmessage=async({data:{id,action,call="",mode="",rate=0,body}})=>{
+self.onmessage=async({data:{id,action,call="",mode="",rate=0,body,caption}})=>{
  try{
   await ready
   if((body?.size??body?.byteLength)>20*1024*1024)throw Error("Input too large (20 MiB maximum)")
   let out
   if(action==="encode"){
-   try{out=encode(call,mode,body,await (av1??=AV1()))}
+   try{out=encode(call,mode,body,await (av1??=AV1()),caption)}
    finally{body.close()}
   }else{
    let input=body
@@ -68,7 +73,7 @@ self.onmessage=async({data:{id,action,call="",mode="",rate=0,body}})=>{
   }
   if(out.error)throw Error(out.error)
   if(action==="scan")return postMessage({id,offset:out.offset})
-  const blob=out.wav?new Blob([out.wav],{type:"audio/wav"}):await picture(out.pixels)
+  const blob=out.wav?new Blob([out.wav],{type:"audio/wav"}):await picture(out.pixels,out.caption)
   postMessage({id,blob,info:out.info})
  }catch(e){
   postMessage({id,error:e.message})
