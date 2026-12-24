@@ -1,6 +1,7 @@
 package burst
 
 import (
+	"math"
 	"math/rand"
 	"reflect"
 	"strings"
@@ -224,6 +225,32 @@ func TestAcquisitionHints(t *testing.T) {
 	} {
 		if _, err := Receive(c.pcm); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("want %q, got %v", c.want, err)
+		}
+	}
+}
+
+// Two paths trade strength several times while the frame is on air.
+// The second delay falls halfway between symbol boundaries.
+func TestDetailedFadingEcho(t *testing.T) {
+	sent := fullFrame(QAM64)
+	tx, err := Transmit(sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, delay := range []int{12, 15, 24} {
+		rng := rand.New(rand.NewSource(43))
+		rx := make([]int16, len(tx))
+		for i, s := range tx {
+			phase := 2 * math.Pi * float64(i) / Rate
+			v := (.45 + .25*math.Cos(.55*phase)) * float64(s)
+			if i >= delay {
+				v += (.45 - .25*math.Cos(.43*phase)) * float64(tx[i-delay])
+			}
+			rx[i] = int16(math.Round(v + 700*rng.NormFloat64()))
+		}
+		got, err := Receive(rx)
+		if err != nil || !reflect.DeepEqual(got, sent) {
+			t.Errorf("delay %d samples: %v", delay, err)
 		}
 	}
 }

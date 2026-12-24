@@ -55,7 +55,7 @@ func decodePadded(raw []complex128, omega float64) (Frame, error) {
 		// Tighten the estimates as the filter converges.
 		if pass < 5 {
 			variance := max(.022, .09*math.Pow(.63, float64(pass-1)))
-			target = paddingTarget(axes, z, variance)
+			target = softTarget(axes, z, variance)
 			block = max(45, block-16)
 			half++
 		}
@@ -100,12 +100,12 @@ func paddingReference(limit int) ([]paddedAxis, []complex128) {
 			}
 		}
 	}
-	return axes, paddingTarget(axes, nil, 0)
+	return axes, softTarget(axes, nil, 0)
 }
 
-// Average all levels compatible with the padding. After the first fit,
-// weight each candidate by its distance from the received symbol.
-func paddingTarget(axes []paddedAxis, z []complex128, variance float64) []complex128 {
+// Average possible 64-QAM levels. With nil axes, all levels are possible.
+// With a variance estimate, weight levels by distance to the received symbol.
+func softTarget(axes []paddedAxis, z []complex128, variance float64) []complex128 {
 	target := referenceSymbols(QAM64)
 	axis := func(a paddedAxis, v float64) float64 {
 		sum, total := 0., 0.
@@ -132,7 +132,11 @@ func paddingTarget(axes []paddedAxis, z []complex128, variance float64) []comple
 		if z != nil {
 			v = z[k]
 		}
-		target[k] = complex(axis(axes[i], real(v)), axis(axes[i+1], imag(v)))
+		var a, b paddedAxis
+		if axes != nil {
+			a, b = axes[i], axes[i+1]
+		}
+		target[k] = complex(axis(a, real(v)), axis(b, imag(v)))
 		i += 2
 	}
 	return target

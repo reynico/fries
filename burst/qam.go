@@ -131,7 +131,7 @@ func Transmit(f Frame) ([]int16, error) {
 
 // Max-log soft decisions: distances to the nearest level carrying each bit.
 func softBits(m Profile, z []complex128) []float64 {
-	return demap(m, z, pilotWeights(z), nil)
+	return demap(m, z, pilotWeights(z, 50), nil)
 }
 
 func demap(m Profile, z []complex128, weights []float64, padding []paddedAxis) []float64 {

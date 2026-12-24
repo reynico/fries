@@ -120,8 +120,7 @@ func filterBlocks(x, ref []complex128, length, block, stride int, ridge float64)
 
 // Fades and noise change the reliability of the received data. Estimate
 // the local noise power from the error on the adjacent reference pilots.
-func pilotWeights(z []complex128) []float64 {
-	const radius = 50
+func pilotWeights(z []complex128, radius int) []float64 {
 	weights := make([]float64, groups)
 	var sum [groups + 1]float64
 	for i, p := range pilots {
@@ -248,6 +247,11 @@ func decodeFractional(raw, ref []complex128, mode Profile, omega float64) (Frame
 	// the short filters if the channel changes within a frame.
 	if f, err := decodeSteady(slices.Clone(x), slices.Clone(target), mode); err == nil {
 		return f, nil
+	}
+	if mode == QAM64 {
+		if f, err := decodeTwoPaths(raw, ref, omega); err == nil {
+			return f, nil
+		}
 	}
 	if tracked := trackPilots(raw, ref, omega); tracked != nil {
 		cancelRotatingEcho(tracked)
