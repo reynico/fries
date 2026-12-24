@@ -23,10 +23,7 @@ func Fit(width, height int, call string, mode burst.Profile, encode Encoder) (bu
 
 // Fit reserves space for the caption before choosing AV1 quality.
 func (c Caption) Fit(width, height int, call string, mode burst.Profile, encode Encoder) (burst.Frame, error) {
-	const (
-		fullSize = 640
-		maxCRF   = 52
-	)
+	const fullSize = 640
 	if width < 1 || width > fullSize || height < 1 || height > 480 {
 		return burst.Frame{}, errors.New("invalid frame dimensions")
 	}
@@ -42,11 +39,12 @@ func (c Caption) Fit(width, height int, call string, mode burst.Profile, encode 
 		return burst.Frame{}, err
 	}
 	var target int
-	grid := 1
+	grid, maxCRF := 1, 52
 	limit := mode.Capacity()
 	switch mode {
 	case burst.QPSK:
-		target, grid, limit = 288, 2, burst.TileCapacity
+		// A single busy quadrant can force all four to shrink.
+		target, grid, limit, maxCRF = 320, 2, burst.TileCapacity, 60
 	case burst.QAM16:
 		target = 512
 	case burst.QAM64:

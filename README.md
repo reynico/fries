@@ -22,7 +22,7 @@ Your callsign travels with every image. On photos it appears only if you include
 
 | TX mode | Modulation | Photo + caption | Photo target |
 | --- | --- | ---: | ---: |
-| Robust | QPSK | 4 × 324 bytes | 288 × 216 |
+| Robust | QPSK | 4 × 324 bytes | 320 × 240 |
 | Balanced | 16-QAM | 2,626 bytes | 512 × 384 |
 | Detailed | 64-QAM | 3,955 bytes | 640 × 480 |
 

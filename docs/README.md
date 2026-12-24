@@ -42,6 +42,8 @@ Robust divides the picture into four quadrants. Each gets 225 pilot groups, or 1
 
 An optional [caption](../picture/caption.go) precedes each AV1 image. The first byte has its high bit set and holds the UTF-8 byte count in the other seven bits. Five bytes pack the left, top, right and bottom edges as four 10-bit values, followed by the text. The receiver draws it on the 640 × 480 canvas. In Robust, each quadrant carries a copy so any one can recover the caption. For example, `CQ CQ N0CALL` takes 18 bytes and leaves 306 bytes per quadrant for AV1.
 
+Robust tries 320 × 240 for a 4:3 photo. All four quadrants use the same scale. If any quadrant still exceeds its budget at AV1 quantizer 60, the encoder reduces the size of the whole photo and tries again.
+
 The [image encoder](../picture/fit.go) tries lossless AV1 first, then adjusts compression and resolution to fit the budget. FRIES fills unused bytes with zeros before adding the parity bits used for forward error correction (FEC). These extra bits let the receiver repair errors without asking for a repeat.
 
 See [padding and error correction](fec.md) for a worked example with a 1,000-byte image.

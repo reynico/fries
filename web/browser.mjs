@@ -226,7 +226,7 @@ try{
    return [img.clientWidth,img.parentElement.clientWidth,img.naturalWidth,img.naturalHeight]
   })
   assert.deepEqual(widths.slice(2),[640,480])
-  if(mode==="robust")assert.ok(widths[0]<=288*1.5 && widths[0]<widths[1])
+  if(mode==="robust")assert.ok(widths[0]<=320*1.5 && widths[0]<widths[1])
   if(mode==="detailed")assert.equal(widths[0],widths[1])
   const db=await page.evaluate(async()=>{
    const img=document.getElementById("received")
