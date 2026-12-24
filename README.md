@@ -30,7 +30,7 @@ Balanced is the default. Use Detailed for clean signals and Robust for fading li
 
 ## Receive
 
-FRIES detects the mode automatically and displays the image on a 640 × 480 canvas. In Robust mode, each quadrant carries the callsign and decodes independently. Missing quadrants appear black.
+FRIES detects the mode automatically. The preview enlarges photos up to 1.5× their encoded size. Saved PNGs are 640 × 480. In Robust mode, each quadrant carries the callsign and decodes independently. Missing quadrants appear black.
 
 - For one image, click **Record input** before the signal starts and **Stop and decode** after it ends.
 - **Continual mode** listens for successive images until you click **Stop listening**. Each image appears under **Received images** with the callsign and UTC time. Click a thumbnail to view or save it. **Clear history** removes saved images from this browser.

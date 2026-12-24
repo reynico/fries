@@ -83,18 +83,23 @@ func run(action, call string, rate int, data js.Value) (reply, error) {
 		if err != nil {
 			return nil, err
 		}
+		var size image.Point
 		img, err := picture.Render(f, func(b []byte) (image.Image, error) {
 			img := data.Call("decode", bytesToJS(b))
 			if img.IsNull() {
 				return nil, errors.New("invalid AV1 image")
 			}
 			w, h := img.Get("width").Int(), img.Get("height").Int()
+			size = image.Pt(w, h)
 			return &image.RGBA{Pix: bytesFromJS(img.Get("data")), Stride: w * 4, Rect: image.Rect(0, 0, w, h)}, nil
 		})
 		if err != nil {
 			return nil, err
 		}
-		out := reply{"pixels": bytesToJS(img.Pix), "info": f.Call}
+		if f.Mode == burst.QPSK {
+			size = size.Mul(2)
+		}
+		out := reply{"pixels": bytesToJS(img.Pix), "info": f.Call, "width": size.X, "height": size.Y}
 		if caption.Text != "" {
 			r := caption.Box
 			out["caption"] = reply{"text": caption.Text, "x": r.Min.X, "y": r.Min.Y, "w": r.Dx(), "h": r.Dy()}

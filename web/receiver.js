@@ -14,6 +14,7 @@ export function receiver({el,busy,showStatus,release}){
 
  function displayImage(out){
   release(el("received"))
+  el("received").style.maxWidth=out.previewWidth+"px"
   el("received").src=URL.createObjectURL(out.blob)
   el("saveImage").href=el("received").src
   el("saveImage").hidden=false
@@ -23,7 +24,7 @@ export function receiver({el,busy,showStatus,release}){
  el("closeViewer").onclick=()=>viewer.close()
  viewer.onclose=()=>el("viewed").removeAttribute("src")
 
- function addImage({call,stamp,blob}){
+ function addImage({call,stamp,blob,previewWidth=640}){
   const item=document.createElement("button")
   const img=new Image()
   img.alt=""
@@ -36,6 +37,7 @@ export function receiver({el,busy,showStatus,release}){
   item.onclick=()=>{
    setLabel(el("viewerTitle"),"Image received from %s",call)
    el("viewerTime").textContent=time.textContent
+   el("viewed").style.maxWidth=previewWidth+"px"
    el("viewed").src=el("downloadImage").href=img.src
    el("downloadImage").download=call.replaceAll("/","-")+"-"+stamp.slice(0,19).replaceAll(":","-")+".png"
    viewer.showModal()
@@ -66,7 +68,7 @@ export function receiver({el,busy,showStatus,release}){
  }).catch(()=>null)
 
  async function remember(out){
-  const image={call:out.info,stamp:new Date().toISOString(),blob:out.blob}
+  const image={call:out.info,stamp:new Date().toISOString(),blob:out.blob,previewWidth:out.previewWidth}
   const db=await library
   addImage(image)
   const failed=()=>storageWarning("Some images are only available in this tab. Save them before closing it.")

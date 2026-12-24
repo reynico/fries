@@ -134,6 +134,10 @@ try{
  await page.click("#run")
  await received("N0CALL")
  await save("#save","bars.wav")
+ assert.ok(await page.evaluate(()=>{
+  const img=document.getElementById("received")
+  return img.clientWidth===img.parentElement.clientWidth
+ }),"full-size color bars")
 
  // Mute the second 1.125 s slot in the generated 12 kHz WAV.
  const damaged=await readFile(dir+"/bars.wav")
@@ -216,6 +220,14 @@ try{
   await page.selectOption("#mode",mode)
   await page.click("#run")
   await received("N0CALL")
+  const widths=await page.evaluate(async()=>{
+   const img=document.getElementById("received")
+   await img.decode()
+   return [img.clientWidth,img.parentElement.clientWidth,img.naturalWidth,img.naturalHeight]
+  })
+  assert.deepEqual(widths.slice(2),[640,480])
+  if(mode==="robust")assert.ok(widths[0]<=288*1.5 && widths[0]<widths[1])
+  if(mode==="detailed")assert.equal(widths[0],widths[1])
   const db=await page.evaluate(async()=>{
    const img=document.getElementById("received")
    await img.decode()
@@ -269,6 +281,8 @@ try{
  await page.reload()
  assert.equal(await page.getAttribute("html","lang"),"en")
  await page.waitForSelector("#gallery button")
+ await page.locator("#gallery button").first().click()
+ assert.ok(await page.evaluate(()=>document.getElementById("viewed").style.maxWidth!==""))
 }finally{
  await browser.close()
 }

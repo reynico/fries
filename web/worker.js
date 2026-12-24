@@ -74,7 +74,9 @@ self.onmessage=async({data:{id,action,call="",mode="",rate=0,body,caption}})=>{
   if(out.error)throw Error(out.error)
   if(action==="scan")return postMessage({id,offset:out.offset})
   const blob=out.wav?new Blob([out.wav],{type:"audio/wav"}):await picture(out.pixels,out.caption)
-  postMessage({id,blob,info:out.info})
+  // The PNG includes black margins. Limit enlargement of the photo itself to 1.5×.
+  const previewWidth=out.width?Math.max(1.5*out.width,2*out.height):undefined
+  postMessage({id,blob,info:out.info,previewWidth})
  }catch(e){
   postMessage({id,error:e.message})
  }
