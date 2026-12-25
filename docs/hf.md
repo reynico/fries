@@ -56,6 +56,20 @@ The spectrograms show the same 4.5 seconds of a Robust frame at the input and ou
 
 In this WebSDR recording, the [average power difference](passband.svg) between 600–700 Hz and 2,400–2,500 Hz fell from 13.1 to 4.3 dB. The picture decoded on this pass. The recording alone cannot separate the effects of propagation and radio filters.
 
+## Transmit audio
+
+An uneven passband can start at the transmitter. Two stations sent frames within four minutes of one 40 m WebSDR recording. The plot compares each station’s frames with the reconstructed transmission in 100 Hz bands. The third trace is the receiver noise between frames.
+
+![Relative level across the audio band for two stations and the receiver noise. The noise is flat. The first station falls toward the top of the band and the second station rises.](stations.svg)
+
+The noise stays within 2 dB from 300 to 2,700 Hz, so the receiver’s filter did not shape these signals. The first station is the home station: 8 dB high at 350 Hz and 13 dB low at 2,650 Hz. The second station is 14 dB low at 450 Hz and 13 dB high above 2,400 Hz. Each trace sets 0 dB to its own mean from 1,000 to 2,000 Hz.
+
+Fades change within seconds, but these shapes held from frame to frame. The home station’s shape held for 40 minutes, which points to its transmit audio. About twelve minutes later, two receivers heard the second station with a similar low-end loss and a level high end. The recordings do not show what raised its high end.
+
+An equalizer that raises the weak part of the band raises the noise there too. The uneven spectrum cost the second station an estimated 2 to 5 dB. Two of its seven Robust frames decoded before the [whitening pass](#uneven-passband) existed. Six decode with it.
+
+For a flat signal, connect the computer to the radio with an audio cable or USB audio. Turn off the speech processor and the transmit equalizer. Set the transmit filter to pass 300–2,700 Hz.
+
 ## Receiver messages
 
 Every mode requires a checksum for the whole picture. FRIES never combines separate transmissions.

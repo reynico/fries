@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 418" width="840" height="418"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Relative level across the audio band for two stations and the receiver noise in one 40 m WebSDR recording</title>
+  <desc id="desc">The receiver noise stays within 2 dB from 300 to 2,700 Hz. The first station is 8 dB above its mid-band level at 350 Hz and 13 dB below it at 2,650 Hz. The second station is 14 dB below its mid-band level at 450 Hz and 13 dB above it at 2,650 Hz. Each trace has its own reference, the mean from 1,000 to 2,000 Hz.</desc>
+  <rect width="840" height="418" fill="white"/>
+  <g font-family="Arial, sans-serif" font-size="20" fill="#161616">
+    <text x="22" y="37" text-anchor="start">Relative level (dB)</text>
+    <path d="M254 30h36" stroke="#161616" stroke-width="3" fill="none" stroke-dasharray="8 5"/>
+    <text x="298" y="37" text-anchor="start">First station</text>
+    <path d="M436 30h36" stroke="#1653ad" stroke-width="3" fill="none"/>
+    <text x="480" y="37" text-anchor="start">Second station</text>
+    <path d="M640 30h36" stroke="#b3470a" stroke-width="3" fill="none" stroke-dasharray="2 4"/>
+    <text x="684" y="37" text-anchor="start">Receiver noise</text>
+    <path d="M68 75H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="82" text-anchor="end">15</text>
+    <path d="M68 110H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="117" text-anchor="end">10</text>
+    <path d="M68 145H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="152" text-anchor="end">5</text>
+    <path d="M68 180H788" stroke="#888" stroke-width="1" fill="none"/>
+    <text x="54" y="187" text-anchor="end">0</text>
+    <path d="M68 215H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="222" text-anchor="end">−5</text>
+    <path d="M68 250H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="257" text-anchor="end">−10</text>
+    <path d="M68 285H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="292" text-anchor="end">−15</text>
+    <path d="M68 320H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="327" text-anchor="end">−20</text>
+    <path d="M68 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="68" y="357" text-anchor="middle">300</text>
+    <path d="M158 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="158" y="357" text-anchor="middle">600</text>
+    <path d="M248 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="248" y="357" text-anchor="middle">900</text>
+    <path d="M338 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="338" y="357" text-anchor="middle">1,200</text>
+    <path d="M428 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="428" y="357" text-anchor="middle">1,500</text>
+    <path d="M518 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="518" y="357" text-anchor="middle">1,800</text>
+    <path d="M608 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="608" y="357" text-anchor="middle">2,100</text>
+    <path d="M698 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="698" y="357" text-anchor="middle">2,400</text>
+    <path d="M788 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="788" y="357" text-anchor="middle">2,700</text>
+    <text x="428" y="393" text-anchor="middle">Audio frequency (Hz)</text>
+    <path d="M68 183h30 L98 184.7h30 L128 181.1h30 L158 182.4h30 L188 182.2h30 L218 174.4h30
+           L248 172.6h30 L278 167.5h30 L308 175.8h30 L338 183.3h30 L368 180h30 L398 183h30
+           L428 184.1h30 L458 179.9h30 L488 185.7h30 L518 183.6h30 L548 181.9h30 L578 185.3h30
+           L608 181.7h30 L638 183.5h30 L668 183.8h30 L698 183.1h30 L728 185.8h30 L758 184.3h30" stroke="#b3470a" stroke-width="3" fill="none" stroke-linejoin="round" stroke-dasharray="2 4"/>
+    <path d="M68 127.4h30 L98 140.7h30 L128 145.4h30 L158 157.7h30 L188 164.7h30 L218 167.9h30
+           L248 172.5h30 L278 171.1h30 L308 176.9h30 L338 179.8h30 L368 179h30 L398 182.5h30
+           L428 178.7h30 L458 180.1h30 L488 184.6h30 L518 186.4h30 L548 185.3h30 L578 184.2h30
+           L608 187h30 L638 189.9h30 L668 188.3h30 L698 191.6h30 L728 213.6h30 L758 270.7h30" stroke="#161616" stroke-width="3" fill="none" stroke-linejoin="round" stroke-dasharray="8 5"/>
+    <path d="M68 259.5h30 L98 277.4h30 L128 236.7h30 L158 216.8h30 L188 193.5h30 L218 182.8h30
+           L248 195.1h30 L278 169.9h30 L308 163.6h30 L338 185.1h30 L368 203.7h30 L398 205.2h30
+           L428 209h30 L458 195.1h30 L488 181.2h30 L518 169.3h30 L548 161.3h30 L578 159.9h30
+           L608 149.8h30 L638 140.7h30 L668 106.8h30 L698 88.7h30 L728 90.9h30 L758 87.7h30" stroke="#1653ad" stroke-width="3" fill="none" stroke-linejoin="round"/>
+  </g>
+</svg>
