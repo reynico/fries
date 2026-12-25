@@ -6,11 +6,13 @@ Start with Robust on a fading path. Try Balanced if the signal stays steady for 
 
 An HF signal can reach the receiver along several ionospheric paths. At 2,000 baud, a 2 ms echo mixes the current symbol with one sent four symbols earlier. The copies reinforce each other at some frequencies and cancel at others. The level meter can stay in the green while part of the passband fades.
 
-In the simulation below, the echo arrives 2 ms late at 80% of the first copy’s amplitude. The spacing between dips is the inverse of the delay, 1 / 0.002 = 500 Hz. A frequency difference of 0.5 Hz between the copies moves each dip 250 Hz per second.
+The clean reference is a Detailed frame from a 40 m WebSDR recording, decoded and encoded again. The short white line at 1.5 kHz is the leader. The dark diagonal bands in the recording show which frequencies fade as the picture arrives.
 
-![Simulated gain and waterfall. The dark bands mark frequencies where the two copies nearly cancel.](fading.svg)
+![Spectrograms of the reconstructed transmission and the WebSDR recording. Several dark bands slope downward in the recording.](hf-fading.png)
 
-Follow the dashed line at 1,500 Hz down the waterfall. The copies start in phase. One second later they are 180° apart and the signal is 19 dB weaker. A fixed filter that initially cancelled the echo would now reinforce it.
+At 3.5 seconds, two dips sit near 1.25 and 1.95 kHz. With two dominant paths, the spacing between dips is the inverse of the delay. The 700 Hz gap suggests a delay of about 1.4 ms, close to the 1.5 ms measured from the [pilots](#tracking-echoes). A small [frequency difference between paths](fading.svg) makes the dips move.
+
+The spectrograms in this guide use 40 ms Hann windows spaced 5 ms apart. Brighter colors mean more power. Each panel sets 0 dB to its own mean power per frequency bin from 500 to 2,500 Hz during the data and pilots.
 
 ## Long fades
 
@@ -48,11 +50,11 @@ Turning up the volume raises both ends of the band equally. Spectral whitening [
 
 If the previous passes fail, FRIES corrects the remaining carrier offset using pilots 100 ms apart, whitens the signal and fits the echoes again. Detailed uses five fitting steps per block on this pass to distinguish nearby 64-QAM levels.
 
-In this Robust frame from a 40 m WebSDR, the 2,400–2,500 Hz band carried 13.1 dB more power than the 600–700 Hz band. Whitening reduced the gap to 4.3 dB. The receiver recovered the picture on this pass.
+The spectrograms show the same 4.5 seconds of a Robust frame at the input and output of the whitening filter. The lower frequencies brighten after filtering. The diagonal fades remain, which is why the receiver still needs to track echoes.
 
-![Measured power in 100 Hz bands. The spectrum is flatter after whitening, especially below 1,000 Hz.](passband.svg)
+![Spectrograms before and after whitening. Power is concentrated near the top of the band before filtering and more evenly distributed afterward.](hf-whitening.png)
 
-The plot averages 4.5 seconds of data and pilots. Each trace uses its own mean power per 100 Hz band from 500 to 2,500 Hz as 0 dB. The recording alone cannot separate the effects of propagation and radio filters.
+In this WebSDR recording, the [average power difference](passband.svg) between 600–700 Hz and 2,400–2,500 Hz fell from 13.1 to 4.3 dB. The picture decoded on this pass. The recording alone cannot separate the effects of propagation and radio filters.
 
 ## Receiver messages
 
