@@ -32,6 +32,7 @@ b{display:inline-block;padding:3px 8px;background:#243e35;border-radius:4px;marg
 p,label{color:var(--dim);font-size:14px}
 label{display:flex;align-items:center;gap:10px}
 #call{width:15ch;text-transform:uppercase}
+#mode{flex:1;min-width:0}
 article>section{min-height:44px}
 #drop.dragging{outline:3px solid var(--mint);outline-offset:3px}
 button,input,select,main a{font:inherit;border-radius:7px;color:#f4f6f2;padding:11px 13px}
@@ -98,25 +99,14 @@ dialog .row{justify-content:flex-end}
 @container(max-width:400px){#scan,#export{flex-basis:100%}#open,#record{flex:1}}
 @container(300px <= width <= 510px){.rx-actions:has(#export:not([hidden])){display:grid;grid-template-columns:1fr 1fr}}
 @media(max-width:800px){main{grid-template-columns:1fr}body{padding:18px 12px}article{padding:13px}header{margin-bottom:14px;padding-bottom:14px}button,main a{font-size:14px}}
-@media(max-width:840px){
- header>.row{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto}
- label{display:grid;gap:4px}
- #call{width:100%;min-width:0}
-}
+@media(max-width:640px){header>label{width:100%}#call{flex:1;min-width:0}}
 </style>
 <header>
 <div>
 <div class="row"><h1>FRIES</h1><button id="help" aria-haspopup="dialog">Help</button></div>
 <p>Five-second Radio Image Exchange System</p>
 </div>
-<div class="row">
 <label>Callsign<input id="call" maxlength="12" value="N0CALL" placeholder="N0CALL" pattern="[A-Za-z0-9\/]+" autocapitalize="characters" spellcheck="false"></label>
-<label>TX mode<select id="mode">
-<option value="robust">Robust · QPSK</option>
-<option value="balanced" selected>Balanced · 16-QAM</option>
-<option value="detailed">Detailed · 64-QAM</option>
-</select></label>
-</div>
 </header>
 <main>
 <article>
@@ -144,6 +134,11 @@ dialog .row{justify-content:flex-end}
 <button id="fill">Fill frame</button>
 <label>Zoom<input id="zoom" type="range" min="1" step="any" value="1"></label>
 </div>
+<label>TX mode<select id="mode">
+<option value="robust">Robust · QPSK</option>
+<option value="balanced" selected>Balanced · 16-QAM</option>
+<option value="detailed">Detailed · 64-QAM</option>
+</select></label>
 <div class="row"><button class="primary" id="run">Encode and test WAV</button><a hidden id="save" download="fries.wav">Save WAV</a></div>
 <output id="tx"></output>
 <audio controls id="player" hidden></audio>
