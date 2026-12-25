@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 426" width="840" height="426"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Pilot correlation in one Detailed frame on 40 m</title>
+  <desc id="desc">The strongest match shifts from the training reference to a delay of 1.5 ms between the first and last 100 pilots.</desc>
+  <rect width="840" height="426" fill="white"/>
+  <g font-family="Arial, sans-serif" font-size="20" fill="#161616">
+    <text x="22" y="37" text-anchor="start">Pilot correlation</text>
+    <path d="M353 30h36" stroke="#161616" stroke-width="3" fill="none" stroke-dasharray="8 5"/>
+    <text x="397" y="37" text-anchor="start">First 100 pilots</text>
+    <path d="M590 30h36" stroke="#1653ad" stroke-width="3" fill="none"/>
+    <text x="634" y="37" text-anchor="start">Last 100 pilots</text>
+    <path d="M68 88H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="95" text-anchor="end">1</text>
+    <path d="M68 136H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="143" text-anchor="end">0.8</text>
+    <path d="M68 184H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="191" text-anchor="end">0.6</text>
+    <path d="M68 232H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="239" text-anchor="end">0.4</text>
+    <path d="M68 280H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="287" text-anchor="end">0.2</text>
+    <path d="M68 328H788" stroke="#888" stroke-width="1" fill="none"/>
+    <text x="54" y="335" text-anchor="end">0</text>
+    <path d="M68 328v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="68" y="365" text-anchor="middle">−4</text>
+    <path d="M158 328v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="158" y="365" text-anchor="middle">−3</text>
+    <path d="M248 328v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="248" y="365" text-anchor="middle">−2</text>
+    <path d="M338 328v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="338" y="365" text-anchor="middle">−1</text>
+    <path d="M428 328v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="428" y="365" text-anchor="middle">0</text>
+    <path d="M518 328v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="518" y="365" text-anchor="middle">1</text>
+    <path d="M608 328v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="608" y="365" text-anchor="middle">2</text>
+    <path d="M698 328v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="698" y="365" text-anchor="middle">3</text>
+    <path d="M788 328v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="788" y="365" text-anchor="middle">4</text>
+    <text x="428" y="401" text-anchor="middle">Delay relative to the training peak (ms)</text>
+    <path d="M428 88V328M563 88V328" stroke="#888" stroke-width="1" fill="none" stroke-dasharray="3 4"/>
+    <path d="M428 82v12m0 -6H563m0 -6v12" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="495.5" y="78" text-anchor="middle">1.5 ms</text>
+    <path d="M68 315.5 75.5 310 83 311.2 90.5 317.9 98 323.2 105.5 308.6 113 295.4 120.5 288.6 128 288.6 135.5 294.6 143 306.2 150.5 320.8
+           158 319.4 165.5 310 173 305.7 180.5 307.6 188 315.3 195.5 322.7 203 314.3 210.5 307.6 218 305 225.5 304.7 233 303.5 240.5 298
+           248 290.6 255.5 286 263 286.2 270.5 292.7 278 304.2 285.5 313.1 293 309.3 300.5 303 308 300.6 315.5 304 323 310.2 330.5 307.1
+           338 296.1 345.5 287.7 353 284.3 360.5 286 368 291.3 375.5 290.3 383 273 390.5 247.4 398 217.8 405.5 185 413 153 420.5 132.4
+           428 130.7 435.5 145.1 443 170.1 450.5 205.4 458 252.6 465.5 297.5 473 281.7 480.5 253.8 488 239.9 495.5 240.2 503 255.5 510.5 283.8
+           518 310 525.5 305.2 533 292.5 540.5 285 548 277.4 555.5 263.7 563 248.1 570.5 238.7 578 239 585.5 249.5 593 272.1 600.5 304.5
+           608 317.2 615.5 290.6 623 275 630.5 271.8 638 283.4 645.5 304.5 653 298.5 660.5 276.2 668 260.8 675.5 255.3 683 261 690.5 279.5
+           698 307.4 705.5 318.6 713 292 720.5 271.6 728 261 735.5 262 743 271.1 750.5 282.9 758 293.7 765.5 302.8 773 310 780.5 315.8
+           788 320.3" stroke="#161616" stroke-width="3" fill="none" stroke-linejoin="round" stroke-dasharray="8 5"/>
+    <path d="M68 312.6 75.5 304.7 83 300.4 90.5 299 98 299.4 105.5 301.6 113 304.5 120.5 306.9 128 307.8 135.5 308.1 143 306.9 150.5 303
+           158 297.3 165.5 291.5 173 287.2 180.5 284.1 188 282.9 195.5 284.3 203 289.1 210.5 296.1 218 303 225.5 309 233 312.9 240.5 311.4
+           248 305.9 255.5 300.9 263 299 270.5 300.2 278 304.2 285.5 311.4 293 320.3 300.5 326.1 308 320.3 315.5 317.4 323 317.7 330.5 316.2
+           338 309.5 345.5 300.9 353 293.7 360.5 288.6 368 287.2 375.5 290.8 383 297.3 390.5 297 398 286 405.5 269 413 249.8 420.5 233.7
+           428 226 435.5 228.9 443 239 450.5 253.4 458 271.6 465.5 293.7 473 317 480.5 318.6 488 309.3 495.5 308.6 503 312.9 510.5 303.3
+           518 277.8 525.5 249.8 533 222.9 540.5 197.2 548 172.7 555.5 154 563 150.6 570.5 166.2 578 193.8 585.5 225.3 593 255.8 600.5 277.4
+           608 276.6 615.5 263.2 623 253.1 630.5 251.9 638 261 645.5 281.7 653 306.9 660.5 300.9 668 278.8 675.5 263.4 683 257.7 690.5 263.2
+           698 279.3 705.5 300.4 713 317.2 720.5 313.6 728 304.5 735.5 300.4 743 302.3 750.5 308.1 758 311.9 765.5 309.5 773 304.5 780.5 302.1
+           788 305" stroke="#1653ad" stroke-width="3" fill="none" stroke-linejoin="round"/>
+    <circle cx="428" cy="130.7" r="5" fill="#161616"/>
+    <circle cx="563" cy="150.6" r="5" fill="#1653ad"/>
+  </g>
+</svg>

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 418" width="840" height="418"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Power before and after spectral whitening on a 40 m WebSDR recording</title>
+  <desc id="desc">The power difference between the two shaded 100 Hz bands falls from 13.1 dB to 4.3 dB. Each trace has its own mean power reference.</desc>
+  <rect width="840" height="418" fill="white"/>
+  <g font-family="Arial, sans-serif" font-size="20" fill="#161616">
+    <text x="22" y="37" text-anchor="start">Relative power (dB)</text>
+    <path d="M343 30h36" stroke="#161616" stroke-width="3" fill="none" stroke-dasharray="8 5"/>
+    <text x="387" y="37" text-anchor="start">Before whitening</text>
+    <path d="M583 30h36" stroke="#1653ad" stroke-width="3" fill="none"/>
+    <text x="627" y="37" text-anchor="start">After whitening</text>
+    <path d="M158 59h30v261h-30z M698 59h30v261h-30z" fill="#e4e4e4"/>
+    <path d="M68 75H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="82" text-anchor="end">5</text>
+    <path d="M68 110H788" stroke="#888" stroke-width="1" fill="none"/>
+    <text x="54" y="117" text-anchor="end">0</text>
+    <path d="M68 145H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="152" text-anchor="end">−5</text>
+    <path d="M68 180H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="187" text-anchor="end">−10</text>
+    <path d="M68 215H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="222" text-anchor="end">−15</text>
+    <path d="M68 250H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="257" text-anchor="end">−20</text>
+    <path d="M68 285H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="292" text-anchor="end">−25</text>
+    <path d="M68 320H788" stroke="#d4d4d4" stroke-width="1" fill="none"/>
+    <text x="54" y="327" text-anchor="end">−30</text>
+    <path d="M68 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="68" y="357" text-anchor="middle">300</text>
+    <path d="M158 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="158" y="357" text-anchor="middle">600</text>
+    <path d="M248 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="248" y="357" text-anchor="middle">900</text>
+    <path d="M338 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="338" y="357" text-anchor="middle">1,200</text>
+    <path d="M428 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="428" y="357" text-anchor="middle">1,500</text>
+    <path d="M518 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="518" y="357" text-anchor="middle">1,800</text>
+    <path d="M608 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="608" y="357" text-anchor="middle">2,100</text>
+    <path d="M698 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="698" y="357" text-anchor="middle">2,400</text>
+    <path d="M788 320v6" stroke="#161616" stroke-width="1" fill="none"/>
+    <text x="788" y="357" text-anchor="middle">2,700</text>
+    <text x="428" y="393" text-anchor="middle">Audio frequency (Hz)</text>
+    <path d="M68 305.5h30 L98 241.6h30 L128 191.8h30 L158 161.5h30 L188 135.2h30 L218 131.8h30
+           L248 131.1h30 L278 116h30 L308 109.7h30 L338 134.4h30 L368 152.4h30 L398 146.1h30
+           L428 139h30 L458 130.2h30 L488 133.7h30 L518 119h30 L548 107.5h30 L578 108.3h30
+           L608 88.7h30 L638 90.3h30 L668 71.4h30 L698 69.8h30 L728 104.3h30 L758 190.4h30" stroke="#161616" stroke-width="3" fill="none" stroke-linejoin="round" stroke-dasharray="8 5"/>
+    <path d="M68 222.2h30 L98 172.9h30 L128 131h30 L158 128h30 L188 119.7h30 L218 106.5h30
+           L248 114.1h30 L278 120.3h30 L308 97.4h30 L338 102.2h30 L368 117.1h30 L398 119.7h30
+           L428 116.1h30 L458 105.7h30 L488 113.2h30 L518 112.2h30 L548 112.1h30 L578 115h30
+           L608 101.3h30 L638 111.3h30 L668 92h30 L698 97.6h30 L728 135.5h30 L758 183h30" stroke="#1653ad" stroke-width="3" fill="none" stroke-linejoin="round"/>
+    <circle cx="173" cy="161.5" r="5" fill="#161616"/>
+    <circle cx="173" cy="128" r="5" fill="#1653ad"/>
+    <circle cx="713" cy="69.8" r="5" fill="#161616"/>
+    <circle cx="713" cy="97.6" r="5" fill="#1653ad"/>
+  </g>
+</svg>
