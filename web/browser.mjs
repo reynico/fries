@@ -299,8 +299,28 @@ try{
  }
  await page.click("#bars")
  assert.ok(await page.isHidden("#adjust"))
+ // Hold the first decode while the looping microphone delivers another frame.
+ await page.evaluate(()=>{
+  const post=Worker.prototype.postMessage
+  let held
+  Worker.prototype.postMessage=function(job,...args){
+   if(this===held)throw Error("Decoder is busy")
+   if(job.action!=="decode")return post.call(this,job,...args)
+   held=this
+   window.resumeDecode=()=>{
+    Worker.prototype.postMessage=post
+    post.call(held,job,...args)
+   }
+  }
+ })
  await page.click("#scan")
- await page.waitForSelector("#gallery button")
+ await page.waitForFunction(()=>window.resumeDecode&&!document.getElementById("progress").hidden)
+ await page.waitForSelector("#progress",{state:"hidden"})
+ await page.evaluate(()=>window.resumeDecode())
+ await page.waitForSelector("#gallery button:nth-child(2)")
+ assert.equal(await page.textContent("#counts"),"2 received · 0 missed")
+ const stamps=await page.locator("#gallery time").evaluateAll(items=>items.map(t=>Date.parse(t.dateTime)))
+ assert.ok(stamps[0]-stamps[1]>3000,"timestamp each frame when captured")
  await page.click("#scan")
  assert.match(await page.textContent("#rx"),/received from N0CALL/)
  await save("#export","capture.wav")

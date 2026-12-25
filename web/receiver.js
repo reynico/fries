@@ -67,8 +67,8 @@ export function receiver({el,busy,showStatus,release}){
   }
  }).catch(()=>null)
 
- async function remember(out){
-  const image={call:out.info,stamp:new Date().toISOString(),blob:out.blob,previewWidth:out.previewWidth}
+ async function remember(out,stamp){
+  const image={call:out.info,stamp,blob:out.blob,previewWidth:out.previewWidth}
   const db=await library
   addImage(image)
   const failed=()=>storageWarning("Some images are only available in this tab. Save them before closing it.")
@@ -170,9 +170,13 @@ export function receiver({el,busy,showStatus,release}){
   const ring=new Float32Array(8*hz)
   const hop=Math.round(hz/5), duration=5*hz
   const progress=el("progress")
-  let total=0,cursor=0,start=null,pending=false,received=0,missed=0
-  function status(message){
-   setLabel(el("scanState"),message)
+  // Keep probing on the main radio worker while a separate worker decodes.
+  const decoder=createRadio(signal)
+  const frames=[]
+  let total=0,cursor=0,start=null,probing=false,received=0,missed=0
+  function status(){
+   progress.hidden=start===null
+   setLabel(el("scanState"),start!==null?"Receiving…":frames.length?"Checking frame…":"Listening…")
    setLabel(el("counts"),"%s received · %s missed",received,missed)
   }
   function windowAt(from,to){
@@ -183,14 +187,14 @@ export function receiver({el,busy,showStatus,release}){
    chunk.set(ring.subarray(0,chunk.length-first),first)
    return chunk
   }
-  function listen(){
-   start=null
-   progress.hidden=true
-   status("Listening…")
+  function fail(e){
+   if(!signal.aborted)onError(e.message)
   }
   async function probe(){
+   probing=true
    const from=cursor
    const {offset}=await radio("scan",{body:windowAt(from,from+2*hop),rate:hz})
+   probing=false
    if(signal.aborted)return
    cursor+=hop
    if(offset===null)return
@@ -200,59 +204,59 @@ export function receiver({el,busy,showStatus,release}){
    if(start!==null)missed++
    start=from+offset
    progress.value=0
-   progress.hidden=false
-   status("Receiving…")
+   status()
   }
-  async function decodeFrame(){
-   status("Checking frame…")
-   const frame=new Blob([windowAt(Math.max(0,start),start+duration)])
-   let valid=false
-   try{
-    const out=await radio("decode",{body:frame,rate:hz})
+  async function decodeFrames(){
+   while(frames.length){
+    const {frame,stamp}=frames[0]
+    let out
+    try{
+     out=await decoder("decode",{body:frame,rate:hz})
+    }catch(e){
+     if(signal.aborted||!e.frameError)throw e
+     missed++
+     if(!received)showStatus("rx",e.message,true)
+    }
     if(signal.aborted)return
-    valid=true
-    displayImage(out)
-    remember(out)
-    received++
-   }catch(e){
-    if(signal.aborted||!e.frameError)throw e
-    missed++
-    if(!received)showStatus("rx",e.message,true)
+    if(out){
+     displayImage(out)
+     remember(out,stamp)
+     received++
+    }
+    if(out||!received){
+     audio=frame
+     rate=hz
+    }
+    frames.shift()
+    status()
    }
-   if(valid||!received){
-    audio=frame
-    rate=hz
-   }
-   listen()
   }
-  async function advance(){
-   pending=true
-   try{
-    if(start!==null && total>=start+duration)await decodeFrame()
-    else await probe()
-   }catch(e){
-    if(!signal.aborted)onError(e.message)
-   }finally{pending=false}
-  }
-  listen()
+  status()
   return samples=>{
    const index=total%ring.length
    const first=Math.min(samples.length,ring.length-index)
    ring.set(samples.subarray(0,first),index)
    ring.set(samples.subarray(first),0)
    total+=samples.length
-   if(pending)return
+   if(probing)return
    const oldest=Math.max(0,total-ring.length)
    cursor=Math.max(cursor,oldest)
-   if(start!==null && Math.max(0,start)<oldest){
-    missed++
-    listen()
-   }
-   if(start!==null){
-    const percent=Math.min(100,Math.floor(100*(total-start)/duration))
+   if(start!==null && total>=start+duration){
+    // Keep one complete frame waiting while the decoder works on the previous one.
+    const from=Math.max(0,start)
+    if(from<oldest||frames.length>=2)missed++
+    else{
+     const frame=new Blob([windowAt(from,start+duration)])
+     frames.push({frame,stamp:new Date().toISOString()})
+     if(frames.length===1)decodeFrames().catch(fail)
+    }
+    start=null
+    status()
+   }else if(start!==null){
+    const percent=Math.floor(100*(total-start)/duration)
     if(progress.value!==percent)progress.value=percent
    }
-   if(total>=cursor+2*hop || (start!==null && total>=start+duration))advance()
+   if(total>=cursor+2*hop)probe().catch(fail)
   }
  }
  el("record").onclick=()=>openInput(false)
