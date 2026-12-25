@@ -39,7 +39,7 @@ const (
 
 // Fit the forward channel over 180 ms. Each pass correlates the prediction
 // error with the estimated symbols. Odd samples of the symbol train are zero.
-func fitEchoes(x, target []complex128, center int) [echoFFT]complex128 {
+func fitEchoes(x, target []complex128, center int, fine bool) [echoFFT]complex128 {
 	const radius = 180
 	lo, hi := max(echoHalf, center-radius), min(count-echoHalf, center+radius)
 	var energy float64
@@ -47,7 +47,12 @@ func fitEchoes(x, target []complex128, center int) [echoFFT]complex128 {
 		energy += power(target[2*i])
 	}
 	var h [echoFFT]complex128
-	for pass := range 3 {
+	passes, ridge := 3, .08
+	if fine {
+		// Resolve closely spaced 64-QAM levels with less shrinkage.
+		passes, ridge = 5, .02
+	}
+	for pass := range passes {
 		var delta [2*echoHalf + 1]complex128
 		for i := 2 * lo; i < 2*hi; i++ {
 			err := x[i]
@@ -63,7 +68,7 @@ func fitEchoes(x, target []complex128, center int) [echoFFT]complex128 {
 		// Damped least squares with negative delays at the end of the FFT.
 		for j, v := range delta {
 			i := (j - echoHalf) & (echoFFT - 1)
-			h[i] += .7 * (v/complex(energy, 0) - .08*h[i])
+			h[i] += .7 * (v/complex(energy, 0) - complex(ridge, 0)*h[i])
 		}
 	}
 	return h
@@ -71,12 +76,12 @@ func fitEchoes(x, target []complex128, center int) [echoFFT]complex128 {
 
 // Subtract the predicted echoes and equalize the residual in overlapping
 // 128 ms blocks. Fold both halves of the spectrum to return to 2,000 baud.
-func cancelEchoes(x, target []complex128) []complex128 {
+func cancelEchoes(x, target []complex128, fine bool) []complex128 {
 	const hop = echoFFT / 4 // symbols per half block
 	const noiseFloor = 2.0  // normalized to the input power at two samples per symbol
 	out := make([]complex128, count)
 	for k := startData; k < endData+hop; k += hop {
-		h := fitEchoes(x, target, k)
+		h := fitEchoes(x, target, k, fine)
 		var rx, tx [echoFFT]complex128
 		start := 2 * (k - hop)
 		copy(rx[:], x[start:])

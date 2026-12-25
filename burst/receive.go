@@ -303,12 +303,7 @@ func Receive(pcm []int16) (Frame, error) {
 		}
 	}
 	if len(x)-start >= count*step-maxTimingShift {
-		if f, err := decodeFractional(x[start:], ref, mode, omega); err == nil {
-			return f, nil
-		}
-		if mode == QAM64 {
-			return decodePadded(x[start:], omega)
-		}
+		return decodeFractional(x[start:], ref, mode, omega)
 	}
 	return Frame{}, errInvalid
 }

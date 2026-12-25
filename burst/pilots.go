@@ -237,15 +237,58 @@ func correctCarrier(x []complex128, radiansPerSample float64) {
 	}
 }
 
-func decodeFractional(raw, ref []complex128, mode Profile, omega float64) (Frame, error) {
-	x := fractionalSamples(raw, 300) // 75 ms on either side
-	target := make([]complex128, len(x))
+// At two samples per symbol, only the even indices carry references.
+func fractionalReference(ref []complex128) []complex128 {
+	target := make([]complex128, 2*len(ref))
 	for i, v := range ref {
 		target[2*i] = v
 	}
+	return target
+}
+
+// Estimate the residual carrier rotation from pilots 100 ms apart.
+// Measure each delay separately so paths with opposite phases cannot
+// cancel one another.
+func pilotDrift(x []complex128) float64 {
+	const block, lag = 10, 2
+	var sum complex128
+	for d := -2 * pathRadius; d <= 2*pathRadius; d += 2 {
+		var path [groups / block]complex128
+		for i, p := range pilots {
+			path[i/block] += x[2*(startData+i*groupLen)+d] * cmplx.Conj(p)
+		}
+		for i := lag; i < len(path); i++ {
+			sum += path[i] * cmplx.Conj(path[i-lag])
+		}
+	}
+	return cmplx.Phase(sum) / (2 * groupLen * block * lag)
+}
+
+// Remove persistent spectral tilt before estimating the changing echoes.
+// Eight steps of the Burg lattice predictor cover four symbols. Shrink the
+// reflection coefficients to avoid boosting noise in the filter skirts.
+func whitenSpectrum(x []complex128) {
+	back := slices.Clone(x)
+	for lag := 1; lag <= 8; lag++ {
+		var cross complex128
+		var energy float64
+		for i := lag; i < len(x); i++ {
+			cross += x[i] * cmplx.Conj(back[i-1])
+			energy += power(x[i]) + power(back[i-1])
+		}
+		a := 2 * cross / complex(1.1*energy+1e-9, 0)
+		for i := len(x) - 1; i >= lag; i-- {
+			back[i], x[i] = back[i-1]-cmplx.Conj(a)*x[i], x[i]-a*back[i-1]
+		}
+	}
+	normalizeLocalPower(x, 300)
+}
+
+func decodeFractional(raw, ref []complex128, mode Profile, omega float64) (Frame, error) {
+	x := fractionalSamples(raw, 300) // 75 ms on either side
 	// Try the longer fit first. Keep the original samples and pilots for
 	// the short filters if the channel changes within a frame.
-	if f, err := decodeSteady(slices.Clone(x), slices.Clone(target), mode); err == nil {
+	if f, err := decodeSteady(slices.Clone(x), fractionalReference(ref), mode); err == nil {
 		return f, nil
 	}
 	if mode == QAM64 {
@@ -260,19 +303,37 @@ func decodeFractional(raw, ref []complex128, mode Profile, omega float64) (Frame
 		}
 	}
 	correctCarrier(x, omega/2)
+	if f, err := decodeEchoes(x, ref, mode, false); err == nil {
+		return f, nil
+	}
+	if f, err := decodeLongBlocks(x, ref, mode); err == nil {
+		return f, nil
+	}
+	if mode == QAM64 {
+		if f, err := decodePadded(raw, omega); err == nil {
+			return f, nil
+		}
+	}
+
+	// A persistent imbalance across the passband can mask weaker paths.
+	// Start again from the pilots, independent of the failed decisions.
+	correctCarrier(x, pilotDrift(x))
+	whitenSpectrum(x)
+	return decodeEchoes(x, ref, mode, mode == QAM64)
+}
+
+func decodeEchoes(x, ref []complex128, mode Profile, fine bool) (Frame, error) {
+	target := fractionalReference(ref)
 	z := filterBlocks(x, target, 22, 320, 2, .06)
 	for pass := 0; ; pass++ {
 		metrics := softBits(mode, z)
 		f, err := parse(mode, metrics)
-		if err == nil {
-			return f, nil
-		}
-		if pass == 8 {
-			return decodeLongBlocks(x, ref, mode)
+		if err == nil || pass == 9 {
+			return f, err
 		}
 		// LDPC updates the bit estimates in place, even if a CRC failed.
 		estimateSymbols(mode, target, metrics)
-		z = cancelEchoes(x, target)
+		z = cancelEchoes(x, target, fine)
 	}
 }
 
@@ -298,10 +359,7 @@ func decodeSteady(x, target []complex128, mode Profile) (Frame, error) {
 // Average more pilots when the channel is steady or timing has been corrected.
 // Start from the known symbols, then refit with soft data estimates.
 func decodeLongBlocks(x, ref []complex128, mode Profile) (Frame, error) {
-	target := make([]complex128, len(x))
-	for i, v := range ref {
-		target[2*i] = v
-	}
+	target := fractionalReference(ref)
 	z := filterBlocks(x, target, 22, 640, 2, .008)
 	for pass := 0; ; pass++ {
 		var total float64

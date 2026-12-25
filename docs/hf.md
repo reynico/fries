@@ -32,6 +32,8 @@ Every 64 ms the receiver [estimates the echoes](../burst/echo.go) from up to 180
 
 If decoding still fails, the receiver tries a longer fit. It updates the filter every 320 ms using the pilots, then every 240 ms using the estimated data as well. Averaging over more symbols helps separate nearby QAM levels when the path changes slowly.
 
+A receiver filter can leave one end of the audio band much louder than the other. If the frame still fails, FRIES measures the remaining carrier drift using pilots 100 ms apart. It then [evens out the spectrum](../burst/pilots.go) with an eight-stage linear predictor and fits the echoes again. Detailed uses five fitting steps per block on this pass to distinguish nearby 64-QAM levels.
+
 Every mode requires a checksum for the whole picture. FRIES never combines separate transmissions.
 
 ## Receiver messages

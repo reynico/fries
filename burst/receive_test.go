@@ -254,3 +254,29 @@ func TestDetailedFadingEcho(t *testing.T) {
 		}
 	}
 }
+
+// A changing echo and a high-pass audio path skew the received spectrum.
+func TestDetailedFilteredEcho(t *testing.T) {
+	sent := fullFrame(QAM64)
+	tx, err := Transmit(sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rng := rand.New(rand.NewSource(1))
+	rx := make([]int16, len(tx))
+	var prev float64
+	for i, s := range tx {
+		phase := 2 * math.Pi * float64(i) / Rate
+		v := (.45 + .21*math.Cos(.5*phase)) * float64(s)
+		if i >= 19 {
+			v += (.45 - .22*math.Cos(.4*phase)) * float64(tx[i-19])
+		}
+		v += 650 * rng.NormFloat64()
+		rx[i] = int16(math.Round(.6 * (v - .8*prev)))
+		prev = v
+	}
+	got, err := Receive(rx)
+	if err != nil || !reflect.DeepEqual(got, sent) {
+		t.Fatalf("filtered echo: %v", err)
+	}
+}
