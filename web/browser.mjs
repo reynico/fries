@@ -229,6 +229,48 @@ try{
   assert.ok(db>=floor,mode+" coffee PSNR "+db.toFixed(1)+" dB")
  }
 
+ // Crop a vertical phone photo, then check the framing after a WAV round trip.
+ const portrait=await page.evaluate(async()=>{
+  const canvas=new OffscreenCanvas(360,640),ctx=canvas.getContext("2d")
+  for(const [i,color] of ["red","lime","blue","yellow"].entries()){
+   ctx.fillStyle=color
+   ctx.fillRect(0,i*160,360,160)
+  }
+  return Array.from(new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()))
+ })
+ await page.setInputFiles("#photo",{name:"bands.png",mimeType:"image/png",buffer:Buffer.from(portrait)})
+ await page.waitForSelector("#original[alt='bands.png']")
+ const colors=async points=>{
+  await page.click("#run")
+  await received("N0CALL")
+  return page.evaluate(async points=>{
+   const img=document.getElementById("received")
+   await img.decode()
+   const ctx=new OffscreenCanvas(640,480).getContext("2d")
+   ctx.drawImage(img,0,0)
+   return points.map(([x,y])=>{
+    const [r,g,b]=ctx.getImageData(x,y,1,1).data
+    return [r,g,b].map(v=>v>128?"f":"0").join("")
+   })
+  },points)
+ }
+ await page.click("#fill")
+ assert.equal(await page.textContent("#fill"),"Fit photo")
+ const frame=await page.locator("#drop").boundingBox()
+ await page.mouse.move(frame.x+frame.width/2,frame.y+10)
+ await page.mouse.down()
+ await page.mouse.move(frame.x+frame.width/2,frame.y+frame.height-10)
+ await page.mouse.up()
+ assert.deepEqual(await colors([[8,40],[632,440]]),["f00","0f0"])
+ await page.click("#fill")
+ assert.ok(await page.isHidden("#save"))
+ assert.equal(await page.inputValue("#zoom"),"1")
+ await page.click("#rotate")
+ assert.deepEqual(await colors([[80,240],[560,240],[320,20]]),["ff0","f00","000"])
+ await page.press("#zoom","End")
+ assert.ok(await page.isHidden("#save"))
+ assert.deepEqual(await colors([[8,20],[632,460]]),["00f","0f0"])
+
  // A noisy portrait forces the encoder to trade resolution for file size.
  await page.evaluate(async()=>{
   const canvas=new OffscreenCanvas(500,800),ctx=canvas.getContext("2d")
@@ -256,6 +298,7 @@ try{
   await save("#save",mode+".wav")
  }
  await page.click("#bars")
+ assert.ok(await page.isHidden("#adjust"))
  await page.click("#scan")
  await page.waitForSelector("#gallery button")
  await page.click("#scan")

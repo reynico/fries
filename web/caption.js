@@ -16,7 +16,7 @@ function drawCaption(ink,value){
 }
 
 function captionEditor(el,reset,callsign){
- const preview=el("original"),drop=el("drop")
+ const drop=el("drop")
  // Keep the caption in the same pixel coordinates as the fitted photo.
  const caption=el("caption"), text=el("text"), editor=el("editor")
  const ink=caption.querySelector("canvas")
@@ -81,7 +81,7 @@ function captionEditor(el,reset,callsign){
   e.preventDefault()
  }
  drop.onclick=e=>{
-  if(editor.hidden||e.target!==preview||caption.hidden)return
+  if(editor.hidden||caption.hidden||caption.contains(e.target))return
   const r=drop.getBoundingClientRect()
   place((e.clientX-r.left)*640/r.width-320+width/2,(e.clientY-r.top)*480/r.height-240+height/2,size)
   reset()
@@ -104,14 +104,6 @@ function captionEditor(el,reset,callsign){
   }
  }
  caption.onlostpointercapture=()=>{caption.onpointermove=null}
- async function sourceImage(){
-  await preview.decode()
-  const canvas=new OffscreenCanvas(width,height)
-  const ctx=canvas.getContext("2d",{alpha:false})
-  ctx.imageSmoothingQuality="high"
-  ctx.drawImage(preview,0,0,width,height)
-  return canvas.transferToImageBitmap()
- }
  function annotation(){
   if(caption.hidden)return
   const cx=320-width/2+x,cy=240-height/2+y
@@ -119,11 +111,11 @@ function captionEditor(el,reset,callsign){
   return {text:text.value.trim(),left:Math.max(0,Math.floor(cx-dx)),top:Math.max(0,Math.floor(cy-dy)),
           right:Math.min(640,Math.ceil(cx+dx)),bottom:Math.min(480,Math.ceil(cy+dy))}
  }
- function setImage(w=640,h=480){
-  const scale=Math.min(640/w,480/h)
-  width=Math.max(1,Math.round(w*scale))
-  height=Math.max(1,Math.round(h*scale))
-  clearText()
+ function setBounds(w,h){
+  const oldWidth=width,oldHeight=height
+  width=w
+  height=h
+  if(!caption.hidden)place(x*w/oldWidth,y*h/oldHeight,size)
  }
  function updateCall(){
   if(autoCall&&!caption.hidden){
@@ -135,5 +127,5 @@ function captionEditor(el,reset,callsign){
   caption.inert=on
   if(on)editing(false)
  }
- return {setImage,updateCall,setBusy,sourceImage,annotation}
+ return {setBounds,clearText,updateCall,setBusy,annotation}
 }

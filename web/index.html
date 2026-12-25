@@ -45,6 +45,9 @@ article{min-width:0;container-type:inline-size;border:1px solid var(--line);back
 figure{margin:0;position:relative;display:grid;place-items:center;aspect-ratio:4/3;background:radial-gradient(#314043 1px,transparent 1px) 0 0/15px 15px #0d1213;border-radius:5px;overflow:hidden}
 .tx-tools{gap:6px}
 .tx-tools button{padding-inline:10px;white-space:nowrap}
+#adjust label{display:flex;flex:1;gap:8px;margin-left:4px}
+#zoom{min-width:0;width:100%;padding:0;accent-color:var(--mint);cursor:pointer}
+#adjust button{min-height:44px;padding-block:8px}
 #text{width:16ch;min-width:0;font-size:16px}
 #removeText{font-size:21px;padding-block:0;min-height:45px}
 #done{color:var(--mint)}
@@ -55,10 +58,15 @@ figure{margin:0;position:relative;display:grid;place-items:center;aspect-ratio:4
 #caption.selected #resize{display:grid}
 #resize::after{content:"";width:12px;height:12px;border-radius:50%;border:2px solid #102a21;background:var(--mint)}
 @container(max-width:500px){.tx-tools{width:100%}#tools button,#text{flex:1}}
-@container(max-width:350px){#tools button{font-size:13px;padding-inline:4px}}
+@container(max-width:350px){#tools button,#adjust button{font-size:13px;padding-inline:4px}}
 @media(min-width:801px){@container(max-width:500px){article>section{min-height:86px}}}
 figure img{width:100%;height:100%;position:absolute;object-fit:contain;background:black}
-figure:has(#received[src]){background:black}
+#drop,figure:has(#received[src]){background:black}
+#drop{overflow:clip}
+#original{object-fit:fill;transform:translate(-50%,-50%) rotate(var(--angle,0deg));left:50%;top:50%}
+#original.pan{touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+#original.pan:active{cursor:grabbing}
+#drop:has(.selected) #original{cursor:default;touch-action:auto}
 [hidden],img:not([src]){display:none!important}
 audio{width:100%;height:40px}
 output,#origin{overflow-wrap:anywhere}
@@ -131,6 +139,11 @@ dialog .row{justify-content:flex-end}
 <canvas></canvas><span id="resize" title="Resize text"></span>
 </div>
 </figure>
+<div id="adjust" class="row tx-tools" hidden>
+<button id="rotate">Rotate 90°</button>
+<button id="fill">Fill frame</button>
+<label>Zoom<input id="zoom" type="range" min="1" step="any" value="1"></label>
+</div>
 <div class="row"><button class="primary" id="run">Encode and test WAV</button><a hidden id="save" download="fries.wav">Save WAV</a></div>
 <output id="tx"></output>
 <audio controls id="player" hidden></audio>
@@ -190,6 +203,7 @@ dialog .row{justify-content:flex-end}
 <script src="radio.js"></script>
 <script src="caption.js"></script>
 <script type="module">
+import {photoEditor} from "./photo.js"
 import {receiver} from "./receiver.js"
 
 const el=id=>document.getElementById(id)
@@ -224,6 +238,7 @@ function callsign(){
  return call.value.toUpperCase()||call.defaultValue
 }
 const caption=captionEditor(el,reset,callsign)
+const photo=photoEditor(el,reset,caption)
 let card // The current color bar request, or null when showing a photo.
 async function updateBars(){
  const request=card=radio("bars",{call:call.validity.valid?callsign():call.defaultValue})
@@ -264,23 +279,19 @@ async function openPhoto(file){
    showStatus("tx","Choose a photo up to 24 megapixels.",true)
    return
   }
-  reset()
   release(preview)
-  caption.setImage(image.naturalWidth,image.naturalHeight)
+  photo.setImage(image)
   card=null
   preview.src=url
   setLabel(preview.attributes.alt,"%s",file.name)
-  el("bars").hidden=false
  }catch{
   URL.revokeObjectURL(url)
   showStatus("tx","Could not open image.",true)
  }finally{busy(false)}
 }
 el("bars").onclick=()=>{
- reset()
  release(preview)
- caption.setImage()
- el("bars").hidden=true
+ photo.setImage()
  updateBars()
 }
 el("upload").onclick=()=>el("photo").click()
@@ -308,7 +319,7 @@ el("run").onclick=async()=>{
  showStatus("tx","Encoding…")
  try{
   await card
-  const body=await caption.sourceImage()
+  const body=await photo.sourceImage()
   const out=await radio("encode",{body,call:callsign(),mode:el("mode").value,caption:caption.annotation()})
   el("save").href=el("player").src=URL.createObjectURL(out.blob)
   el("save").hidden=el("player").hidden=false

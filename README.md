@@ -21,8 +21,9 @@ FRIES follows your browser’s language. Choose **EN** or **ES** in the footer t
 ## Send
 
 1. Enter your callsign to update the color bars. To use a photo, drag a JPEG or PNG onto the bars or click **Open photo**.
-2. For a caption, click **Add text**. Drag the text to move it and the corner handle to resize it. Click **Done**.
-3. Choose a **TX mode** and click **Encode and test WAV**. Check the decoded image, then play or save the WAV.
+2. Click **Fill frame** to crop away black bars. Drag the photo to choose the crop or use **Zoom** for a closer view. **Rotate 90°** turns the photo clockwise.
+3. For a caption, click **Add text**. Drag the text to move it and the corner handle to resize it. Click **Done**.
+4. Choose a **TX mode** and click **Encode and test WAV**. Check the decoded image, then play or save the WAV.
 
 Your callsign travels with every image. On photos it appears only if you include it in the caption. The receiver draws captions at 640 × 480 after decoding the photo.
 
